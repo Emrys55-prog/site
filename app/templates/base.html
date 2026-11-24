@@ -1,0 +1,183 @@
+{% from "partials/icons.html" import icon %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b1220">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  {% if noindex %}<meta name="robots" content="noindex">{% endif %}
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+
+  <!-- Favicon package (files are served from the site root) -->
+  <link rel="icon" type="image/png" href="/favicon-96x96.png?v=v1" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=v1">
+  <link rel="shortcut icon" href="/favicon.ico?v=v1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=v1">
+  <meta name="apple-mobile-web-app-title" content="Yamacraw">
+  <link rel="manifest" href="/site.webmanifest?v=v1">
+
+  <!-- Open Graph and Twitter cards: how a link looks when shared on WhatsApp, LinkedIn, X... -->
+  <meta property="og:site_name" content="{{ site_name }}">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:type" content="{{ og_type or 'website' }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  {% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
+  <meta property="og:image" content="{{ og_image }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Techyamacraw: M-Pesa integrations and backend systems, Nairobi, Kenya">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="{{ og_image }}">
+
+  <script nonce="{{ csp_nonce }}">
+    /* Runs before the page paints, so the saved theme never flashes. Default is dark. */
+    (function () {
+      var d = document.documentElement;
+      d.classList.add("js");
+      try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") d.setAttribute("data-theme", t); } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+  {% for block in ld_blocks or [] %}<script type="application/ld+json">{{ block | tojson }}</script>
+  {% endfor %}
+  {% block head_extra %}{% endblock %}
+</head>
+<body{% if no_review_popup %} data-no-review{% endif %}>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="bg-emblem" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="/">
+      <img src="/favicon.svg?v=v1" alt="" width="28" height="28">
+      <span>Techya<b>macraw</b></span>
+    </a>
+    <nav id="main-nav" aria-label="Main">
+      <a href="/#services">Services</a>
+      <a href="/projects">Work</a>
+      <a href="/articles">Articles</a>
+      <a href="/about">About</a>
+      <a href="/#pay">Pay</a>
+      <a class="nav-contact" href="/#contact">Contact</a>
+    </nav>
+    <div class="top-actions">
+      <details class="lang" id="lang-menu">
+        <summary aria-label="Translate this page" title="Translate">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        </summary>
+        <div class="lang-list" role="menu">
+          <p class="lang-note" id="lang-note" hidden></p>
+          <a href="#" data-lang="en" role="menuitem">English (original)</a>
+          <a href="#" data-lang="sw" role="menuitem">Kiswahili</a>
+          <a href="#" data-lang="fr" role="menuitem">Fran&ccedil;ais</a>
+          <a href="#" data-lang="ar" role="menuitem">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</a>
+          <a href="#" data-lang="so" role="menuitem">Soomaali</a>
+          <a href="#" data-lang="hi" role="menuitem">&#2361;&#2367;&#2344;&#2381;&#2342;&#2368;</a>
+          <p class="lang-credit">Machine translation by Google</p>
+        </div>
+      </details>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch theme">
+        <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+      </button>
+      <a class="button small hide-sm" href="/#contact">Get in touch</a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  {% if social_links %}
+  <nav class="social-rail" aria-label="Social links">
+    {% for s in social_links %}
+    <a href="{{ s.url }}" aria-label="{{ s.name }}" title="{{ s.name }}"{% if not s.url.startswith('mailto:') %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ icon(s.icon, 20) }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <p class="brand-line">Techya<b>macraw</b></p>
+        <p class="muted">M-Pesa integrations and backend systems for businesses in Kenya.</p>
+        {% if social_links %}
+        <p class="social-row">
+          {% for s in social_links %}<a href="{{ s.url }}" aria-label="{{ s.name }}"{% if not s.url.startswith('mailto:') %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ icon(s.icon, 18) }}</a>{% endfor %}
+        </p>
+        {% endif %}
+      </div>
+      <div>
+        <h4>Services</h4>
+        <ul>
+          <li><a href="/services/mpesa-integration">M-Pesa integration</a></li>
+          <li><a href="/services/backend-development">Backend development</a></li>
+          <li><a href="/services/hosting">Hosting</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/projects">Projects</a></li>
+          <li><a href="/articles">Articles</a></li>
+          <li><a href="/reviews">Reviews</a></li>
+          <li><a href="/privacy">Privacy notice</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <ul>
+          <li><a href="mailto:hello@techyamacraw.co.ke">hello@techyamacraw.co.ke</a></li>
+          <li><a href="{{ WHATSAPP_URL }}" rel="noopener">WhatsApp</a></li>
+          <li>Nairobi, Kenya</li>
+        </ul>
+      </div>
+    </div>
+    <p class="copyright">&copy; {{ year }} Techyamacraw &middot; <a href="/privacy">Privacy</a></p>
+  </footer>
+
+  <!-- Optional review box: opens only after a completed payment, and can always be closed -->
+  <dialog id="review-dialog" class="modal" aria-labelledby="rv-title">
+    <form id="review-form" novalidate>
+      <button class="modal-close" type="button" aria-label="Close" data-close>&times;</button>
+      <p class="modal-check" aria-hidden="true">&#10003;</p>
+      <h2 id="rv-title">Payment received. Thank you!</h2>
+      <p class="muted">Would you like to rate your experience? It is completely optional.</p>
+
+      <fieldset class="star-input">
+        <legend class="sr">Rating</legend>
+        <input type="radio" id="st5" name="rating" value="5"><label for="st5" title="5 stars">&#9733;</label>
+        <input type="radio" id="st4" name="rating" value="4"><label for="st4" title="4 stars">&#9733;</label>
+        <input type="radio" id="st3" name="rating" value="3"><label for="st3" title="3 stars">&#9733;</label>
+        <input type="radio" id="st2" name="rating" value="2"><label for="st2" title="2 stars">&#9733;</label>
+        <input type="radio" id="st1" name="rating" value="1"><label for="st1" title="1 star">&#9733;</label>
+      </fieldset>
+
+      <label class="plain" for="rv-name">Your name (optional)</label>
+      <input id="rv-name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="How should I show your name?">
+      <label class="plain" for="rv-text">Comment (optional)</label>
+      <textarea id="rv-text" name="text" rows="3" maxlength="1000" placeholder="What was it like?"></textarea>
+      <p class="small muted">If you submit, your name and comment may appear on this site after I approve them. See the <a href="/privacy">privacy notice</a>.</p>
+
+      <div class="modal-actions">
+        <button class="button" type="submit">Submit review</button>
+        <button class="button ghost" type="button" data-close>Not now</button>
+      </div>
+      <p class="form-status" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <script src="{{ asset('js/site.js') }}" defer></script>
+
+  <!-- Floating WhatsApp button (fixed, so it never shifts the layout) -->
+  <a class="wa-float" href="{{ WHATSAPP_URL }}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">{{ icon("whatsapp", 30) }}</a>
+</body>
+</html>

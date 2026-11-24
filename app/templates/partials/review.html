@@ -1,0 +1,13 @@
+{# One review card. Rating is 1 to 5. "Verified payment" only shows for reviews left after a payment on this site. #}
+{% macro review_card(r) %}
+<li class="panel review" data-reveal>
+  <span class="quote-mark" aria-hidden="true">&ldquo;</span>
+  <p class="stars" role="img" aria-label="{{ r.rating }} out of 5">{{ "★" * r.rating }}{{ "☆" * (5 - r.rating) }}</p>
+  <blockquote>{{ r.text }}</blockquote>
+  <div class="who">
+    <span class="avatar" aria-hidden="true">{{ r.name[0] | upper }}</span>
+    <span><b>{{ r.name }}</b><br><small>{{ r.date | month_year }}</small></span>
+    {% if r.verified %}<span class="verified" title="This review was left after a completed M-Pesa payment">&#10003; Verified payment</span>{% endif %}
+  </div>
+</li>
+{% endmacro %}

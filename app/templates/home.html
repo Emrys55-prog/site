@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% from "partials/tile.html" import tile %}
+{% from "partials/review.html" import review_card %}
+
+{% block content %}
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-text" data-reveal>
+    <p class="label"><span class="dot"></span> Software &amp; payment solutions</p>
+    <h1>M-Pesa payments that <span class="grad">work in production.</span></h1>
+    <p class="lead">I'm Emmanuel Juma Odero, a software engineer in Nairobi. I build M-Pesa and
+      Daraja integrations and the backend systems behind them. Tell me what you're building
+      and I'll reply within a day.</p>
+    <p class="actions">
+      <a class="button" href="#contact">Start a project</a>
+      <a class="button ghost" href="/cv" download>
+        <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
+        Download CV</a>
+    </p>
+    <p class="offer">Free initial consultation &middot; Small projects from KES 500</p>
+  </div>
+
+  <div class="hero-visual" aria-hidden="true">
+    <div class="ring ring-1"></div><div class="ring ring-2"></div>
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <div class="phone-screen">
+        <p class="phone-brand">Techyamacraw</p>
+        <p class="phone-title">M-Pesa Express</p>
+        <p class="phone-amount">KES 1,200</p>
+        <p class="phone-sub">Enter your M-Pesa PIN to confirm</p>
+        <div class="phone-pin"><i></i><i></i><i></i><i></i></div>
+        <div class="phone-btn">Confirm</div>
+      </div>
+    </div>
+    <div class="receipt">
+      <small>Amount</small><b>KES 1,200</b><span class="ok">Success</span>
+    </div>
+    <div class="coin">M</div>
+  </div>
+</section>
+
+<!-- TWO QUICK ACTIONS -->
+<section class="quick" data-reveal>
+  <a class="quick-card" href="#contact">
+    <span class="quick-icon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+    </span>
+    <span><b>Email me your idea</b><br>Describe the project and I'll scope it.</span>
+    <span class="arrow" aria-hidden="true">&rarr;</span>
+  </a>
+</section>
+
+<!-- ABOUT + FOCUS + STACK -->
+<section class="about-grid">
+  <aside class="panel profile" aria-label="Profile" data-reveal>
+    <p class="label">[ PROFILE / 001 ]</p>
+    <div class="photo">
+      <span class="monogram" aria-hidden="true">Y</span>
+      {# TODO: add your photo at app/static/images/me.webp (about 600x600). It covers the monogram. #}
+      <img src="/static/images/me.webp" alt="Emmanuel Juma Odero" width="600" height="600"
+           data-hide-on-error>
+    </div>
+    <h2 class="name">Emmanuel Juma Odero</h2>
+    <p class="role">Software &amp; payments engineer</p>
+    <dl class="meta">
+      <dt>Location</dt><dd>Nairobi, Kenya</dd>
+      <dt>Focus</dt><dd>M-Pesa &amp; backend</dd>
+      <dt>Contact</dt><dd>hello@techyamacraw.co.ke</dd>
+    </dl>
+  </aside>
+
+  <div class="stack-col">
+    <div class="panel" data-reveal>
+      <p class="label">[ FOCUS / 002 ]</p>
+      <h2>What I've built and what I handle</h2>
+      {# TODO: add real numbers once you have them. Only use figures that are true. #}
+      <ul class="checks">
+        <li>A multi-tenant Daraja payments system with a client dashboard</li>
+        <li>STK Push, callbacks, transaction verification and reconciliation</li>
+        <li>Organisation-scoped data, so each business only sees its own records</li>
+        <li>CrawPay, a payment gateway, currently under development</li>
+      </ul>
+    </div>
+    <div class="panel" data-reveal>
+      <p class="label">[ TECH_STACK / 003 ]</p>
+      <h2>Tools I work with</h2>
+      <ul class="chips">
+        <li>PHP</li><li>MySQL</li><li>Safaricom Daraja API</li><li>REST APIs</li>
+        <li>JavaScript</li><li>Git</li><li>Python</li><li>FastAPI</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services" class="block">
+  <p class="label" data-reveal>[ SERVICES / 004 ]</p>
+  <h2 class="section-title" data-reveal>How I can help</h2>
+  <ul class="cards">
+    <li class="panel" data-reveal>
+      <h3>M-Pesa &amp; Daraja integration</h3>
+      <p>Accept and manage M-Pesa payments in your website or app: STK Push,
+         callbacks, transaction verification, reconciliation and dashboards.</p>
+      <a class="more-link" href="/services/mpesa-integration">Learn more &rarr;</a>
+    </li>
+    <li class="panel" data-reveal>
+      <h3>Backend &amp; API development</h3>
+      <p>Database design, authentication, API endpoints and transaction
+         processing, built to be clear and maintainable.</p>
+      <a class="more-link" href="/services/backend-development">Learn more &rarr;</a>
+    </li>
+    <li class="panel" data-reveal>
+      <h3>Hosting</h3>
+      <p>Deployment and hosting for smaller websites and APIs, set up so they
+         stay online and load quickly.</p>
+      <a class="more-link" href="/services/hosting">Learn more &rarr;</a>
+    </li>
+  </ul>
+</section>
+
+<!-- WORK -->
+<section id="work" class="block">
+  <p class="label" data-reveal>[ SELECTED_WORK / 005 ]</p>
+  <h2 class="section-title" data-reveal>Latest work</h2>
+  <ul class="tiles" data-reveal>
+    {% for p in projects %}{{ tile(p) }}{% endfor %}
+  </ul>
+  <p class="more"><a href="/projects">All projects &rarr;</a></p>
+</section>
+
+<!-- WORKFLOW -->
+<section id="process" class="block">
+  <p class="label" data-reveal>[ WORKFLOW / 006 ]</p>
+  <h2 class="section-title" data-reveal>From first conversation <span class="grad">to launch.</span></h2>
+  <p class="lead" data-reveal>A straightforward process built around clear communication,
+     thoughtful engineering and reliable delivery.</p>
+
+  <div class="flow">
+    <div class="flow-start" aria-hidden="true" data-reveal>
+      <div class="diamond"></div>
+      <div class="flow-core">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></svg>
+        <b>IDEA</b><small>START</small>
+      </div>
+    </div>
+
+    <ol class="flow-steps">
+      <li data-reveal style="--d:.05s"><div class="panel step-card"><span class="num-circle">01</span>
+        <div><h3>Start with a conversation</h3>
+        <p>Share your idea, challenge or project requirements through the contact form, WhatsApp or email.</p></div></div></li>
+      <li data-reveal style="--d:.15s"><div class="panel step-card"><span class="num-circle">02</span>
+        <div><h3>Define the scope</h3>
+        <p>We clarify the requirements, agree on deliverables and establish a realistic budget and timeline.</p></div></div></li>
+      <li data-reveal style="--d:.25s"><div class="panel step-card"><span class="num-circle">03</span>
+        <div><h3>Build and validate</h3>
+        <p>I develop the solution, test its functionality and keep you informed throughout the process.</p></div></div></li>
+      <li data-reveal style="--d:.35s"><div class="panel step-card"><span class="num-circle">04</span>
+        <div><h3>Launch with confidence</h3>
+        <p>Receive the completed solution, a practical handover and support after deployment.</p></div></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- PAYMENT FORM -->
+<section id="pay" class="block split">
+  <div data-reveal>
+    <p class="label">[ PAY / 007 ]</p>
+    <h2 class="section-title">Pay with M-Pesa</h2>
+    <p class="lead">Pay an invoice or a deposit with M-Pesa Express. Enter your number and the
+       amount, and a request lands on your phone.</p>
+    <ol class="how">
+      <li><b>Enter</b> your Safaricom number and the amount.</li>
+      <li><b>Confirm</b> the prompt on your phone with your M-Pesa PIN.</li>
+      <li><b>Done.</b> I never see your PIN, it stays on your phone.</li>
+    </ol>
+    <p class="note">The amount you enter is a real payment to Techyamacraw.</p>
+  </div>
+
+  <form class="panel form" id="pay-form" novalidate data-reveal>
+    <div class="form-head">
+      <span class="form-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+      <div><h3>M-Pesa Express Payment</h3><p class="form-sub">Request sent straight to your phone</p></div>
+      <span class="badge">DARAJA API</span>
+    </div>
+
+    <div class="field">
+      <label for="pay-phone">M-Pesa phone number</label>
+      <div class="input"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <input id="pay-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
+               placeholder="07XXXXXXXX or 01XXXXXXXX" maxlength="20" required>
+      </div>
+      <small class="err" data-for="phone"></small>
+    </div>
+
+    <div class="field">
+      <label for="pay-amount">Amount (KES)</label>
+      <div class="input"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>
+        <input id="pay-amount" name="amount" type="number" inputmode="numeric" min="{{ pay_min }}" max="{{ pay_max }}"
+               step="1" placeholder="e.g. 1500" required>
+      </div>
+      <div class="amounts" role="group" aria-label="Quick amounts">
+        <button type="button" data-amount="500">500</button>
+        <button type="button" data-amount="1000">1,000</button>
+        <button type="button" data-amount="2500">2,500</button>
+        <button type="button" data-amount="5000">5,000</button>
+      </div>
+      <small class="err" data-for="amount"></small>
+    </div>
+
+    <div class="field">
+      <label for="pay-reason">What is this for? (optional)</label>
+      <div class="input"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+        <input id="pay-reason" name="reason" type="text" maxlength="80" autocomplete="off"
+               placeholder="Invoice number or reason, e.g. INV-1042">
+      </div>
+      <small class="err" data-for="reason"></small>
+    </div>
+
+    <label class="check"><input type="checkbox" name="consent">
+      <span>This is my own number, and I agree to receive the M-Pesa prompt.</span></label>
+    <small class="err" data-for="consent"></small>
+
+    <button class="button wide" type="submit"><span class="btn-text">Authorize M-Pesa Payment</span> <span class="btn-arrow" aria-hidden="true">&rarr;</span></button>
+    <p class="form-status" role="status" aria-live="polite"></p>
+    <p class="form-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> Your PIN stays on your phone. I never see it. <a href="/privacy">Privacy</a></p>
+    <noscript><p class="form-status">Please turn on JavaScript, or pay via WhatsApp.</p></noscript>
+  </form>
+</section>
+
+<!-- REVIEWS -->
+<section id="reviews" class="block">
+  <p class="label" data-reveal>[ REVIEWS / 008 ]</p>
+  <div class="head-row" data-reveal>
+    <h2 class="section-title">What clients say</h2>
+    {% if stats %}<p class="rating-chip"><span class="stars">★</span> {{ stats.average }} &middot; {{ stats.count }} review{{ "" if stats.count == 1 else "s" }}</p>{% endif %}
+  </div>
+  {% if reviews %}
+  <ul class="reviews">
+    {% for r in reviews %}{{ review_card(r) }}{% endfor %}
+  </ul>
+  <p class="actions"><a class="button" href="/reviews">See all reviews ({{ review_total }}) &rarr;</a></p>
+  {% else %}
+  <div class="panel empty" data-reveal>
+    <span class="quote-mark big-quote" aria-hidden="true">&ldquo;</span>
+    <p>No reviews yet. Clients are invited to rate their experience after a completed M-Pesa payment, and reviews marked "Verified payment" come from real transactions.</p>
+  </div>
+  {% endif %}
+</section>
+
+<!-- ARTICLES -->
+{% if articles %}
+<section id="articles" class="block">
+  <p class="label" data-reveal>[ ARTICLES / 009 ]</p>
+  <div class="head-row" data-reveal><h2 class="section-title">From the blog</h2><a href="/articles">All articles &rarr;</a></div>
+  <ul class="cards">
+    {% for a in articles %}
+    <li class="panel" data-reveal><a class="card-link" href="/articles/{{ a.slug }}">
+      <p class="label">{{ a.date | long_date }} &middot; {{ a.read_min }} min read</p>
+      <h3>{{ a.title }}</h3><p>{{ a.description }}</p></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<!-- FAQ -->
+<section id="faq" class="block">
+  <p class="label" data-reveal>[ FAQ / 010 ]</p>
+  <h2 class="section-title" data-reveal>Common questions</h2>
+  <div class="faq">
+    <details class="panel" data-reveal>
+      <summary>How much does it cost?</summary>
+      <p>The first consultation is free and small projects start from KES 500.
+         Larger work is quoted after we agree the scope.</p>
+    </details>
+    <details class="panel" data-reveal>
+      <summary>Do I need a Safaricom developer account?</summary>
+      <p>Yes, M-Pesa integrations run on credentials from Safaricom's Daraja
+         platform. I can guide you through getting them.</p>
+    </details>
+    <details class="panel" data-reveal>
+      <summary>Is my customers' payment data safe?</summary>
+      <p>Secrets stay on the server and never in the browser, and each business's
+         data is kept separate from the others.</p>
+    </details>
+    <details class="panel" data-reveal>
+      <summary>Can you fix an existing M-Pesa integration?</summary>
+      <p>Yes. Common problems like STK Push timeouts or callbacks that never
+         arrive are things I work on.</p>
+    </details>
+  </div>
+</section>
+
+<!-- EMAIL FORM -->
+<section id="contact" class="block split">
+  <div data-reveal>
+    <p class="label">[ CONTACT / 011 ]</p>
+    <h2 class="section-title">Tell me what you're <span class="grad">building</span></h2>
+    <p class="lead">M-Pesa integration, a backend system, or hosting for a small site:
+       describe what you need and I'll get back to you within a day.</p>
+    <ul class="direct">
+      <li><span>Email</span><a href="mailto:hello@techyamacraw.co.ke">hello@techyamacraw.co.ke</a></li>
+      <li><span>WhatsApp</span><a href="{{ WHATSAPP_URL }}" rel="noopener">+254 725 951 925</a></li>
+      <li><span>Location</span>Nairobi, Kenya</li>
+    </ul>
+  </div>
+
+  <form class="panel form" id="contact-form" novalidate data-reveal>
+    <div class="form-head">
+      <span class="form-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+      <div><h3>Project inquiry</h3><p class="form-sub">Tell me what you need</p></div>
+      <span class="badge">DIRECT LINE</span>
+    </div>
+
+    <div class="field">
+      <label for="c-name">Name</label>
+      <div class="input"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <input id="c-name" name="name" type="text" autocomplete="name" placeholder="Your name or company"
+               maxlength="80" required>
+      </div>
+      <small class="err" data-for="name"></small>
+    </div>
+
+    <div class="field">
+      <label for="c-email">Email</label>
+      <div class="input"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        <input id="c-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
+      </div>
+      <small class="err" data-for="email"></small>
+    </div>
+
+    <div class="field">
+      <label for="c-message">What do you need?</label>
+      <div class="input textarea"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>
+        <textarea id="c-message" name="message" rows="5" maxlength="2000"
+                  placeholder="Describe your project, timeline, or requirements..." required></textarea>
+      </div>
+      <small class="count"><span id="c-count">0</span> / 2000</small>
+      <small class="err" data-for="message"></small>
+    </div>
+
+    <div class="hp" aria-hidden="true">
+      <label for="c-website">Leave this empty</label>
+      <input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
+    <button class="button wide" type="submit"><span class="btn-text">Send message</span> <span class="btn-arrow" aria-hidden="true">&rarr;</span></button>
+    <p class="form-status" role="status" aria-live="polite"></p>
+    <p class="form-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> I reply within a day. <a href="/privacy">Privacy</a></p>
+    <noscript><p class="form-status">Please turn on JavaScript, or email me directly.</p></noscript>
+  </form>
+</section>
+
+{% endblock %}

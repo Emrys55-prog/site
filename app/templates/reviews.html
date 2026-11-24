@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/review.html" import review_card %}
+{% block content %}
+<section class="page-head reviews-head" data-reveal>
+  <p class="label">[ REVIEWS / 001 ]</p>
+  <h1>What clients <span class="grad">say about working with me</span></h1>
+  <p class="lead">Reviews from clients. Those marked "Verified payment" were left after a completed M-Pesa payment on this site.</p>
+</section>
+
+{% if reviews %}
+<section class="rating-summary panel" data-reveal aria-label="Rating summary">
+  <div class="score">
+    <p class="big">{{ stats.average }}</p>
+    <p class="stars" role="img" aria-label="{{ stats.average }} out of 5">{{ "★" * stats.rounded }}{{ "☆" * (5 - stats.rounded) }}</p>
+    <p class="muted">{{ stats.count }} review{{ "" if stats.count == 1 else "s" }}</p>
+  </div>
+  <ul class="dist">
+    {% for d in stats.distribution %}
+    <li><span>{{ d.stars }} ★</span><div class="bar"><i style="width: {{ d.pct }}%"></i></div><span>{{ d.count }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<ul class="reviews">
+  {% for r in reviews %}{{ review_card(r) }}{% endfor %}
+</ul>
+{% else %}
+<div class="panel empty" data-reveal>
+  <span class="quote-mark big-quote" aria-hidden="true">&ldquo;</span>
+  <h2>No reviews yet</h2>
+  <p>Clients are invited to review after a completed M-Pesa payment. None yet, but the first one will appear here once it has been approved.</p>
+</div>
+{% endif %}
+<p class="more"><a href="/">&larr; Back to home</a></p>
+{% endblock %}

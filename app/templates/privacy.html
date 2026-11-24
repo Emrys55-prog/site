@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Privacy notice</span></nav>
+<section class="page-head">
+  <p class="label">[ PRIVACY / 001 ]</p>
+  <h1>Privacy notice</h1>
+  <p class="lead">What this website collects, why, and what you can do about it. Last updated: 21 November 2026.</p>
+</section>
+<div class="prose-stack legal">
+  <section class="panel prose"><h2>Who I am</h2>
+    <p>This website is run by Emmanuel Juma Odero, trading as Techyamacraw, based in Nairobi, Kenya. For anything in this notice, write to <a href="mailto:hello@techyamacraw.co.ke">hello@techyamacraw.co.ke</a>.</p></section>
+
+  <section class="panel prose"><h2>What I collect, and why</h2>
+    <h3>Contact form</h3>
+    <p>Your name, email address and message. I use them to reply to you. Messages are saved in the site's database so none is lost if an email fails.</p>
+    <h3>Payment form</h3>
+    <p>Your M-Pesa phone number is sent to the payment gateway only so it can send the M-Pesa prompt to your phone. I do not store the full number. I keep a masked version (for example 2547****678), the amount, the short reason or invoice number you type (optional), the status of the payment and the M-Pesa receipt code, for my accounting records and to match the payment to you. I never see your M-Pesa PIN; you enter it on your phone.</p>
+    <h3>Reviews</h3>
+    <p>After a completed payment you may choose to leave a rating, and optionally a name and comment. This is voluntary and you can close the box without submitting. If you submit, your rating, name and comment are saved and may be shown publicly after I approve them.</p>
+    <h3>Technical data</h3>
+    <p>Like most websites, the servers that deliver this site (hosting and security providers) process technical data such as your IP address to keep the site running and secure. I use your IP address only for protection against abuse, such as limiting repeated form submissions, and I do not store it in the site's database.</p></section>
+
+  <section class="panel prose"><h2>Cookies and local storage</h2>
+    <p>I do not use advertising or tracking cookies. Your browser's local storage keeps two small things on your device: your light or dark theme choice, and, after you make a payment, a private code that lets the site show you the optional review box. You can clear these in your browser at any time.</p></section>
+
+  <section class="panel prose"><h2>Who else handles data</h2>
+    <ul class="checks">
+      <li>Safaricom and the M-Pesa gateway, to process the payment you request.</li>
+      <li>My email provider, and optionally the Telegram messaging service, to deliver contact messages and private alerts about payments and reviews to me.</li>
+      <li>My hosting and security providers, to serve and protect this website.</li>
+      <li>If you use the Translate menu, Google translates the page on its own servers under its own terms.</li>
+    </ul>
+    <p>I do not sell your personal information.</p></section>
+
+  <section class="panel prose"><h2>How long I keep it</h2>
+    <ul class="checks">
+      <li>Contact messages: for as long as needed to deal with your enquiry, then deleted.</li>
+      <li>Payment records: for as long as needed for accounting and legal requirements.</li>
+      <li>Reviews: until you ask me to remove them.</li>
+    </ul></section>
+
+  <section class="panel prose"><h2>Your rights</h2>
+    <p>Under Kenya's Data Protection Act, 2019 you can ask what personal data I hold about you, ask me to correct or delete it, and object to its use. Email me and I will respond. You can also complain to the Office of the Data Protection Commissioner.</p></section>
+
+  <section class="panel prose" id="security"><h2>Security</h2>
+    <p>The site uses HTTPS, strict browser security headers, limits on repeated form submissions, and a private, password-protected admin area. Payment results from the M-Pesa gateway are accepted only when they carry a valid signature. If you find a security problem, please email <a href="mailto:hello@techyamacraw.co.ke">hello@techyamacraw.co.ke</a>; my contact details are also at <code>/.well-known/security.txt</code>.</p></section>
+
+  <section class="panel prose"><h2>Changes</h2>
+    <p>If this notice changes, the date at the top will change too.</p></section>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{# One project tile. Used on the home page and on /projects. #}
+{% macro tile(p) %}
+<li class="tile">
+  {% if p.url %}<a href="{{ p.url }}">{% endif %}
+  <div class="tile-body">
+    <span class="tile-icon" aria-hidden="true">
+      {% if p.icon == "crawpay" %}
+      <svg width="44" height="44" viewBox="10 8 46 48"><path d="M14 12 L25 12 L32 28 L39 12 L50 12 L38 38 L38 52 L26 52 L26 38 Z" fill="#C9A96A"/><path d="M27 47 Q34 28 52 20 Q38 32 31 50 Z" fill="#EF4444"/></svg>
+      {% else %}
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#C9A96A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+      {% endif %}
+    </span>
+    <h3>{{ p.name }}</h3>
+    <p class="label">{{ p.tag }}</p>
+    <p>{{ p.summary }}</p>
+    <p class="status">{{ p.status }}{% if p.url %} &rarr;{% endif %}</p>
+  </div>
+  {% if p.url %}</a>{% endif %}
+</li>
+{% endmacro %}

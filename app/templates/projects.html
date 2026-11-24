@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "partials/tile.html" import tile %}
+{% block content %}
+<section class="page-head">
+  <p class="label">[ PROJECTS / 001 ]</p>
+  <h1>Projects</h1>
+</section>
+<ul class="tiles">
+  {% for p in projects %}{{ tile(p) }}{% endfor %}
+</ul>
+{% endblock %}

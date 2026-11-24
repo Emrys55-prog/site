@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/articles">Articles</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ article.title }}</span></nav>
+{% if article.draft %}<p class="draft-banner">Draft: this article is a placeholder and is hidden from search engines until it is finished.</p>{% endif %}
+<article class="article">
+  <header class="page-head" data-reveal>
+    <p class="label">{{ article.date | long_date }} &middot; {{ article.read_min }} min read</p>
+    <h1>{{ article.title }}</h1>
+    <p class="lead">{{ article.description }}</p>
+    <p class="muted small">By Emmanuel Juma Odero</p>
+  </header>
+  <div class="prose-stack">
+    {% for s in article.sections %}
+    <section class="panel prose" data-reveal>
+      <h2>{{ s.h }}</h2>
+      {% for p in s.get("paras", []) %}<p>{{ p }}</p>{% endfor %}
+      {% if s.get("items") %}<ul class="checks">{% for i in s["items"] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</article>
+<p class="more"><a href="/articles">&larr; All articles</a></p>
+<section class="block"><div class="panel contact" data-reveal>
+  <h2>Need help with an M-Pesa integration?</h2>
+  <p>Tell me what you are building and I will reply within a day.</p>
+  <p class="actions"><a class="button" href="/#contact">Start a project</a></p>
+</div></section>
+{% endblock %}

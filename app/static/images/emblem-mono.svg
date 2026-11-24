@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 282">
+  <g fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50 272V196M36 272V232L30 226V206M22 272V240M230 272V196M244 272V232L250 226V206M258 272V240M14 272H266"/>
+    <circle cx="50" cy="190" r="4"/><circle cx="30" cy="200" r="4"/><circle cx="22" cy="234" r="4"/>
+    <circle cx="230" cy="190" r="4"/><circle cx="250" cy="200" r="4"/><circle cx="258" cy="234" r="4"/>
+  </g>
+  <g transform="translate(20,0)" fill="#000">
+    <rect x="40" y="10" width="160" height="14" rx="4"/>
+    <rect x="44" y="27" width="152" height="3" rx="1.5"/>
+    <rect x="48" y="33" width="144" height="14" rx="4"/>
+    <rect x="52" y="50" width="136" height="3" rx="1.5"/>
+    <rect x="58" y="56" width="124" height="14" rx="4"/>
+    <rect x="62" y="73" width="116" height="3" rx="1.5"/>
+    <rect x="68" y="79" width="104" height="16" rx="3"/>
+    <rect x="72" y="97" width="96" height="3" rx="1.5"/>
+    <path fill-rule="evenodd" d="M76 102 L164 102 C158 152 168 205 186 246 L54 246 C72 205 82 152 76 102 Z M92 126 L109 126 L120 150 L131 126 L148 126 L128 168 L128 200 L112 200 L112 168 Z"/>
+    <rect x="42" y="246" width="156" height="20" rx="4"/>
+    <rect x="42" y="266" width="156" height="3" rx="1.5"/>
+  </g>
+</svg>
