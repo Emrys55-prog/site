@@ -265,32 +265,20 @@
 {% endif %}
 
 <!-- FAQ -->
+{% if faqs %}
 <section id="faq" class="block">
   <p class="label" data-reveal>[ FAQ / 010 ]</p>
   <h2 class="section-title" data-reveal>Common questions</h2>
   <div class="faq">
+    {% for f in faqs %}
     <details class="panel" data-reveal>
-      <summary>How much does it cost?</summary>
-      <p>The first consultation is free and small projects start from KES 500.
-         Larger work is quoted after we agree the scope.</p>
+      <summary>{{ f.question }}</summary>
+      <div class="faq-answer">{{ f.answer_html | safe }}</div>
     </details>
-    <details class="panel" data-reveal>
-      <summary>Do I need a Safaricom developer account?</summary>
-      <p>Yes, M-Pesa integrations run on credentials from Safaricom's Daraja
-         platform. I can guide you through getting them.</p>
-    </details>
-    <details class="panel" data-reveal>
-      <summary>Is my customers' payment data safe?</summary>
-      <p>Secrets stay on the server and never in the browser, and each business's
-         data is kept separate from the others.</p>
-    </details>
-    <details class="panel" data-reveal>
-      <summary>Can you fix an existing M-Pesa integration?</summary>
-      <p>Yes. Common problems like STK Push timeouts or callbacks that never
-         arrive are things I work on.</p>
-    </details>
+    {% endfor %}
   </div>
 </section>
+{% endif %}
 
 <!-- EMAIL FORM -->
 <section id="contact" class="block split">

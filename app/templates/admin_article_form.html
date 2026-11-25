@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
+{% block content %}
+{{ admin_nav("articles") }}
+<section class="page-head"><p class="label">[ {{ "EDIT" if item else "NEW" }} ARTICLE ]</p><h1>{{ item.title if item else "New article" }}</h1></section>
+<form class="panel form admin-form cms-form" data-endpoint="{{ ('/admin/articles/' ~ item.id) if item else '/admin/articles' }}" novalidate>
+  <label for="f-title">Title</label>
+  <input id="f-title" name="title" type="text" maxlength="200" value="{{ item.title if item else '' }}" required>
+  <small class="err" data-for="title"></small>
+
+  <label for="f-slug">Page address</label>
+  <div class="slugbox"><span>/articles/</span>
+    <input id="f-slug" name="slug" type="text" maxlength="80" value="{{ item.slug if item else '' }}" placeholder="made from the title"{% if item and item.status == "published" %} readonly title="A published address does not change, so links keep working."{% endif %}>
+  </div>
+  <small class="err" data-for="slug"></small>
+
+  <label for="f-description">Short description (shown in Google and link previews)</label>
+  <textarea id="f-description" name="description" rows="2" maxlength="300">{{ item.description if item else '' }}</textarea>
+  <small class="err" data-for="description"></small>
+
+  <label for="f-body">Article</label>
+  <textarea id="f-body" class="mono" name="body" rows="20" maxlength="50000">{{ item.body if item else '' }}</textarea>
+  <small class="err" data-for="body"></small>
+  <details class="panel format-help"><summary>Formatting help</summary>
+  <div class="help-body">
+    <p><code>## Heading</code> &nbsp; <code>### Smaller heading</code></p>
+    <p><code>- bullet point</code> &nbsp; <code>1. numbered point</code></p>
+    <p><code>**bold**</code> &nbsp; <code>*italic*</code> &nbsp; <code>`code`</code> &nbsp; <code>[link text](https://example.com)</code></p>
+    <p>Leave a blank line between paragraphs. For a block of code, put three backticks on a line, the code, then three backticks on a line.</p>
+  </div></details>
+
+  <label for="f-status">Status</label>
+  <select id="f-status" name="status">
+    <option value="draft"{% if not item or item.status == "draft" %} selected{% endif %}>Draft (only you can see it)</option>
+    <option value="published"{% if item and item.status == "published" %} selected{% endif %}>Published (live on the site)</option>
+  </select>
+
+  <p class="actions">
+    <button class="button" type="submit">Save</button>
+    {% if item %}<a class="button ghost" href="/admin/preview/articles/{{ item.id }}" target="_blank" rel="noopener">Preview</a>{% endif %}
+    <a class="button ghost" href="/admin/articles">Back</a>
+  </p>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>
+<script src="{{ asset('js/admin.js') }}" defer></script>
+{% endblock %}

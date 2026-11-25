@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
+{% block content %}
+{{ admin_nav("projects") }}
+<section class="page-head"><p class="label">[ {{ "EDIT" if item else "NEW" }} PROJECT ]</p><h1>{{ item.name if item else "New project" }}</h1></section>
+<form class="panel form admin-form cms-form" data-endpoint="{{ ('/admin/projects/' ~ item.id) if item else '/admin/projects' }}" novalidate>
+  <label for="f-name">Project name</label>
+  <input id="f-name" name="name" type="text" maxlength="120" value="{{ item.name if item else '' }}" required>
+  <small class="err" data-for="name"></small>
+
+  <label for="f-slug">Page address</label>
+  <div class="slugbox"><span>/projects/</span>
+    <input id="f-slug" name="slug" type="text" maxlength="80" value="{{ item.slug if item else '' }}" placeholder="made from the name"{% if item and item.publish_status == "published" %} readonly title="A published address does not change, so links keep working."{% endif %}>
+  </div>
+  <small class="err" data-for="slug"></small>
+
+  <label for="f-tag">Tag (small label on the tile)</label>
+  <input id="f-tag" name="tag" type="text" maxlength="80" value="{{ item.tag if item else '' }}" placeholder="e.g. Fintech · Payment gateway">
+
+  <label for="f-status-label">Progress label</label>
+  <input id="f-status-label" name="status_label" type="text" maxlength="60" list="status-options" value="{{ item.status if item else '' }}" placeholder="e.g. Under development">
+  <datalist id="status-options"><option value="Under development"><option value="In production"><option value="Completed"><option value="Prototype"></datalist>
+
+  <label for="f-summary">Summary (on the tile and in Google)</label>
+  <textarea id="f-summary" name="summary" rows="2" maxlength="300">{{ item.summary if item else '' }}</textarea>
+  <small class="err" data-for="summary"></small>
+
+  <label for="f-icon">Tile icon</label>
+  <select id="f-icon" name="icon">
+    {% for i in icons %}<option value="{{ i }}"{% if item and item.icon == i %} selected{% endif %}>{{ i }}</option>{% endfor %}
+  </select>
+
+  <label for="f-link">Link to the live project or GitHub (optional)</label>
+  <input id="f-link" name="link_url" type="text" maxlength="300" value="{{ item.link_url if item else '' }}" placeholder="https://">
+  <small class="err" data-for="link_url"></small>
+
+  <label for="f-body">About the project</label>
+  <textarea id="f-body" class="mono" name="body" rows="16" maxlength="50000">{{ item.body if item else '' }}</textarea>
+  <small class="err" data-for="body"></small>
+  <details class="panel format-help"><summary>Formatting help</summary>
+  <div class="help-body">
+    <p><code>## Heading</code> &nbsp; <code>### Smaller heading</code></p>
+    <p><code>- bullet point</code> &nbsp; <code>1. numbered point</code></p>
+    <p><code>**bold**</code> &nbsp; <code>*italic*</code> &nbsp; <code>`code`</code> &nbsp; <code>[link text](https://example.com)</code></p>
+    <p>Leave a blank line between paragraphs. For a block of code, put three backticks on a line, the code, then three backticks on a line.</p>
+  </div></details>
+
+  <label for="f-status">Status</label>
+  <select id="f-status" name="status">
+    <option value="draft"{% if not item or item.publish_status == "draft" %} selected{% endif %}>Draft (only you can see it)</option>
+    <option value="published"{% if item and item.publish_status == "published" %} selected{% endif %}>Published (live on the site)</option>
+  </select>
+
+  <p class="actions">
+    <button class="button" type="submit">Save</button>
+    {% if item %}<a class="button ghost" href="/admin/preview/projects/{{ item.id }}" target="_blank" rel="noopener">Preview</a>{% endif %}
+    <a class="button ghost" href="/admin/projects">Back</a>
+  </p>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>
+<script src="{{ asset('js/admin.js') }}" defer></script>
+{% endblock %}

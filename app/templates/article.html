@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
+{% if preview %}<p class="draft-banner">Preview: this is how the article will look. {% if article.draft %}It is a draft, so visitors cannot see it yet.{% else %}It is published.{% endif %}</p>{% endif %}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/articles">Articles</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ article.title }}</span></nav>
-{% if article.draft %}<p class="draft-banner">Draft: this article is a placeholder and is hidden from search engines until it is finished.</p>{% endif %}
 <article class="article">
   <header class="page-head" data-reveal>
     <p class="label">{{ article.date | long_date }} &middot; {{ article.read_min }} min read</p>
@@ -9,16 +9,17 @@
     <p class="lead">{{ article.description }}</p>
     <p class="muted small">By Emmanuel Juma Odero</p>
   </header>
-  <div class="prose-stack">
-    {% for s in article.sections %}
-    <section class="panel prose" data-reveal>
-      <h2>{{ s.h }}</h2>
-      {% for p in s.get("paras", []) %}<p>{{ p }}</p>{% endfor %}
-      {% if s.get("items") %}<ul class="checks">{% for i in s["items"] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
-    </section>
-    {% endfor %}
-  </div>
+  <section class="panel prose rich" data-reveal>{{ article.body_html | safe }}</section>
 </article>
+{% if related %}
+<section class="block"><h2 class="section-title" data-reveal>More articles</h2>
+  <ul class="cards">
+    {% for a in related %}
+    <li class="panel" data-reveal><a class="card-link" href="/articles/{{ a.slug }}"><p class="label">{{ a.date | long_date }}</p><h3>{{ a.title }}</h3><p>{{ a.description }}</p></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <p class="more"><a href="/articles">&larr; All articles</a></p>
 <section class="block"><div class="panel contact" data-reveal>
   <h2>Need help with an M-Pesa integration?</h2>

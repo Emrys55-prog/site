@@ -568,3 +568,34 @@ html[data-theme="light"] .verified { border-color: rgba(28, 122, 74, .4); }
 .status-chip { font-family: var(--mono); font-size: .75rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .status-chip.completed { color: var(--good); border-color: rgba(125, 211, 168, .45); }
 .status-chip.failed { color: var(--bad); border-color: rgba(242, 161, 161, .45); }
+
+/* ---- Admin: content tabs and editors ---- */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.2rem 0 .5rem; }
+.admin-tabs a { padding: .45rem 1rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); text-decoration: none; font-size: .9rem; }
+.admin-tabs a:hover { border-color: var(--gold); color: var(--gold-2); }
+.admin-tabs a.active { background: rgba(var(--gold-rgb), .14); border-color: var(--gold); color: var(--gold-2); font-weight: 600; }
+.cms-form select { width: 100%; padding: .8rem .9rem; border-radius: 10px; border: 1px solid var(--line); background: var(--input-bg); color: var(--text); font: inherit; }
+.mono { font-family: var(--mono); font-size: .9rem; line-height: 1.55; }
+.slugbox { display: flex; align-items: center; gap: .5rem; }
+.slugbox span { color: var(--muted); font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.slugbox input[readonly] { opacity: .7; cursor: not-allowed; }
+.format-help { margin-top: .6rem; }
+.format-help .help-body { padding: 0 1.25rem 1rem; color: var(--muted); font-size: .9rem; }
+.format-help code { font-family: var(--mono); color: var(--gold-2); }
+.faq-admin .form { padding: 0; border: 0; box-shadow: none; background: none; }
+.faq-admin .check { margin-top: .6rem; }
+
+/* ---- Text written in the admin (articles, projects, FAQ answers) ---- */
+.rich h2 { font-size: 1.35rem; margin: 1.6rem 0 .6rem; color: var(--text); }
+.rich h2:first-child, .rich h3:first-child { margin-top: 0; }
+.rich h3 { font-size: 1.1rem; margin: 1.2rem 0 .4rem; color: var(--gold-2); }
+.rich p { color: var(--text); opacity: .92; }
+.rich ul, .rich ol { padding-left: 1.3rem; color: var(--muted); }
+.rich li { margin-bottom: .35rem; }
+.rich code { font-family: var(--mono); font-size: .88em; background: rgba(var(--gold-rgb), .12); border-radius: 4px; padding: .1em .35em; color: var(--gold-2); }
+.rich pre { overflow-x: auto; background: var(--input-bg); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+.rich pre code { background: none; padding: 0; color: var(--text); }
+.rich a { color: var(--gold); }
+.faq-answer { padding: 0 1.25rem 1rem; color: var(--muted); }
+.faq-answer p { padding: 0; margin: 0 0 .6rem; }
+.faq-answer p:last-child { margin: 0; }

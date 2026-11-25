@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
+{% block content %}
+{{ admin_nav("faqs") }}
+<div class="head-row"><h1>FAQs</h1></div>
+<p class="muted small">Published questions appear in the "Common questions" section on the home page, in the order shown here. Answers can use links and bold text (see the formatting help in Articles).</p>
+
+<form class="panel form admin-form cms-form" data-endpoint="/admin/faqs" data-reload novalidate>
+  <h3>Add a question</h3>
+  <label for="nq">Question</label>
+  <input id="nq" name="question" type="text" maxlength="300">
+  <small class="err" data-for="question"></small>
+  <label for="na">Answer</label>
+  <textarea id="na" name="answer" rows="3" maxlength="3000"></textarea>
+  <small class="err" data-for="answer"></small>
+  <label class="check"><input type="checkbox" name="published" checked><span>Show on the site</span></label>
+  <p class="actions"><button class="button" type="submit">Add question</button></p>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>
+
+{% if items %}
+<ul class="admin-list faq-admin">
+  {% for f in items %}
+  <li class="panel">
+    <form class="form admin-form cms-form" data-endpoint="/admin/faqs/{{ f.id }}" novalidate>
+      <label for="q{{ f.id }}">Question</label>
+      <input id="q{{ f.id }}" name="question" type="text" maxlength="300" value="{{ f.question }}">
+      <small class="err" data-for="question"></small>
+      <label for="a{{ f.id }}">Answer</label>
+      <textarea id="a{{ f.id }}" name="answer" rows="3" maxlength="3000">{{ f.answer }}</textarea>
+      <small class="err" data-for="answer"></small>
+      <label class="check"><input type="checkbox" name="published"{% if f.published %} checked{% endif %}><span>Show on the site</span></label>
+      <p class="actions">
+        <button class="button small" type="submit">Save</button>
+        <button class="button small ghost" type="button" data-post="/admin/faqs/{{ f.id }}/move/up" data-reload>Move up</button>
+        <button class="button small ghost" type="button" data-post="/admin/faqs/{{ f.id }}/move/down" data-reload>Move down</button>
+        <button class="button small ghost" type="button" data-post="/admin/faqs/{{ f.id }}/delete" data-confirm="Delete this question?">Delete</button>
+      </p>
+      <p class="form-status" role="status" aria-live="polite"></p>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">No questions yet.</p>{% endif %}
+<script src="{{ asset('js/admin.js') }}" defer></script>
+{% endblock %}

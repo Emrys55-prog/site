@@ -1,0 +1,7 @@
+{% macro admin_nav(active) %}
+<nav class="admin-tabs" aria-label="Admin sections">
+  {% for key, label, url in [("overview", "Overview", "/admin"), ("articles", "Articles", "/admin/articles"), ("projects", "Projects", "/admin/projects"), ("faqs", "FAQs", "/admin/faqs")] %}
+  <a href="{{ url }}"{% if key == active %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}

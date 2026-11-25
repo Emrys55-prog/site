@@ -6,6 +6,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from xml.sax.saxutils import escape
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
@@ -19,10 +20,10 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import db
-from app.content import ARTICLES, CONTENT_PAGES, SOCIAL_LINKS
+from app import cms, db, markup
+from app.content import CONTENT_PAGES, SOCIAL_LINKS
 from app.mailer import MailNotConfigured, send_contact_email
-from app.models import ContactMessage, Payment, Review, utcnow
+from app.models import Article, ContactMessage, Faq, Payment, Project, Review, utcnow
 from app.payments_client import (
     STATUS_MAP,
     PaymentsError,
@@ -56,6 +57,7 @@ ENABLE_DOCS = os.getenv("ENABLE_DOCS") == "1"
 @asynccontextmanager
 async def lifespan(_app):
     db.configure()  # creates the database file and tables on first start
+    cms.seed_defaults()  # starter FAQs and draft articles, once
     yield
 
 
@@ -137,7 +139,7 @@ PAGES = {
 for _path, _c in CONTENT_PAGES.items():
     PAGES[_path] = {"title": _c["title"], "description": _c["description"], "draft": _c["draft"]}
 
-PROJECTS = [
+BUILTIN_PROJECTS = [
     {"name": "CrawPay", "tag": "Payment gateway", "status": "Under development",
      "summary": "A multi-tenant M-Pesa gateway: STK Push, callbacks and merchant webhooks.",
      "url": "/crawpay", "icon": "crawpay"},
@@ -145,6 +147,11 @@ PROJECTS = [
      "summary": "STK Push platform with a client dashboard and transaction records.",
      "url": "/case-studies/daraja-platform", "icon": "daraja"},
 ]
+
+def all_projects() -> list[dict]:
+    """The hand-built projects first, then projects published in the admin."""
+    return BUILTIN_PROJECTS + cms.published_projects()
+
 
 LEGACY_PHP = {"index": "/", "paynexa": "/crawpay", "crawpay": "/crawpay", "projects": "/projects"}
 
@@ -234,16 +241,12 @@ def review_stats(rows: list[dict]):
     return {"count": count, "average": average, "rounded": round(average), "distribution": distribution}
 
 
-def live_articles():
-    return [a for a in ARTICLES if not a["draft"]]
-
-
 def is_indexable(path: str) -> bool:
     """Pages for the sitemap. Thin or draft pages are left out."""
     if path == "/reviews":
         return bool(approved_reviews())
     if path == "/articles":
-        return bool(live_articles())
+        return bool(cms.published_articles(1))
     return not PAGES[path].get("draft", False)
 
 
@@ -263,12 +266,13 @@ def home(request: Request):
     cards = [r for r in rows if r["text"]]
     return render(
         request, "home.html", "/",
-        projects=PROJECTS,
+        projects=all_projects()[:4],
         reviews=cards[:HOME_REVIEW_COUNT],
         review_total=len(cards),
         stats=review_stats(rows),
         pay_min=PAY_MIN, pay_max=PAY_MAX,
-        articles=live_articles()[:3],
+        articles=cms.published_articles(3),
+        faqs=cms.faq_list(),
         ld_blocks=[org_ld()],
     )
 
@@ -281,8 +285,24 @@ def crawpay(request: Request):
 
 @app.get("/projects", include_in_schema=False)
 def projects(request: Request):
-    return render(request, "projects.html", "/projects", projects=PROJECTS,
+    return render(request, "projects.html", "/projects", projects=all_projects(),
                   ld_blocks=[breadcrumb_ld([("Home", "/"), ("Projects", "/projects")])])
+
+
+def render_project(request: Request, project: dict, preview: bool = False):
+    path = f"/projects/{project['slug']}"
+    meta = {"title": f"{project['name']} | Techyamacraw", "description": project["summary"] or f"{project['name']}, a project by Techyamacraw."}
+    blocks = [] if preview else [breadcrumb_ld([("Home", "/"), ("Projects", "/projects"), (project["name"], path)])]
+    return render(request, "project.html", path, meta=meta, project=project, preview=preview, noindex=preview, ld_blocks=blocks)
+
+
+@app.get("/projects/{slug}", include_in_schema=False)
+def project_page(slug: str, request: Request):
+    with db.session() as s:
+        p = s.scalar(select(Project).where(Project.slug == slug, Project.status == "published"))
+        if p is None:
+            raise HTTPException(status_code=404)
+        return render_project(request, cms.project_dict(p, with_body=True))
 
 
 @app.get("/reviews", include_in_schema=False)
@@ -312,28 +332,34 @@ for _path in CONTENT_PAGES:
 
 @app.get("/articles", include_in_schema=False)
 def articles_index(request: Request):
-    return render(request, "articles.html", "/articles", articles=ARTICLES,
-                  noindex=not live_articles(),
+    items = cms.published_articles()
+    return render(request, "articles.html", "/articles", articles=items, noindex=not items,
                   ld_blocks=[breadcrumb_ld([("Home", "/"), ("Articles", "/articles")])])
+
+
+def render_article(request: Request, item: dict, preview: bool = False):
+    path = f"/articles/{item['slug']}"
+    blocks = []
+    if not preview:
+        blocks = [
+            breadcrumb_ld([("Home", "/"), ("Articles", "/articles"), (item["title"], path)]),
+            {"@context": "https://schema.org", "@type": "Article", "headline": item["title"],
+             "description": item["description"], "datePublished": item["date"], "dateModified": item["modified"],
+             "author": {"@type": "Person", "name": "Emmanuel Juma Odero"}, "mainEntityOfPage": SITE_URL + path},
+        ]
+    related = [a for a in cms.published_articles(4) if a["slug"] != item["slug"]][:3]
+    return render(request, "article.html", path,
+                  meta={"title": item["title"] + " | Techyamacraw", "description": item["description"]},
+                  article=item, related=related, preview=preview, noindex=preview, og_type="article", ld_blocks=blocks)
 
 
 @app.get("/articles/{slug}", include_in_schema=False)
 def article(slug: str, request: Request):
-    item = next((a for a in ARTICLES if a["slug"] == slug), None)
-    if item is None:
-        raise HTTPException(status_code=404)
-    path = f"/articles/{slug}"
-    blocks = []
-    if not item["draft"]:
-        blocks = [
-            breadcrumb_ld([("Home", "/"), ("Articles", "/articles"), (item["title"], path)]),
-            {"@context": "https://schema.org", "@type": "Article", "headline": item["title"],
-             "description": item["description"], "datePublished": item["date"],
-             "author": {"@type": "Person", "name": "Emmanuel Juma Odero"}, "mainEntityOfPage": SITE_URL + path},
-        ]
-    return render(request, "article.html", path, meta={"title": item["title"] + " | Techyamacraw",
-                  "description": item["description"], "draft": item["draft"]},
-                  article=item, og_type="article", ld_blocks=blocks)
+    with db.session() as s:
+        a = s.scalar(select(Article).where(Article.slug == slug, Article.status == "published"))
+        if a is None:
+            raise HTTPException(status_code=404)
+        return render_article(request, cms.article_dict(a, with_body=True))
 
 
 @app.get("/cv", include_in_schema=False)
@@ -671,6 +697,287 @@ def admin_delete_message(message_id: int):
     return {"ok": True}
 
 
+# ---------- ADMIN: write articles, projects and FAQs ----------
+class ArticleIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    slug: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=50000)
+    status: Literal["draft", "published"] = "draft"
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(default="", max_length=80)
+    tag: str = Field(default="", max_length=80)
+    status_label: str = Field(default="", max_length=60)
+    summary: str = Field(default="", max_length=300)
+    icon: Literal["generic", "payments", "code", "globe", "phone", "chart"] = "generic"
+    link_url: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=50000)
+    status: Literal["draft", "published"] = "draft"
+
+
+class FaqIn(BaseModel):
+    question: str = Field(min_length=5, max_length=300)
+    answer: str = Field(min_length=5, max_length=3000)
+    published: bool = True
+
+
+FRIENDLY.update({
+    "title": "Please give it a title (3 to 200 characters).", "slug": "Use lowercase letters, numbers and hyphens only.",
+    "body": "That is too long (50,000 characters at most).", "question": "Please write the question (5 to 300 characters).",
+    "answer": "Please write the answer (5 to 3000 characters).", "link_url": "Start the link with https://",
+})
+
+
+def _admin_page(request: Request, template: str, **context):
+    base = {"title": "Admin", "description": "", "canonical": None, "noindex": True, "og_type": "website", "no_review_popup": True}
+    return templates.TemplateResponse(request, template, {**base, **context})
+
+
+def _slug_errors(slug: str) -> dict:
+    return {"slug": FRIENDLY["slug"]} if slug and not cms.SLUG_RE.fullmatch(slug) else {}
+
+
+def _chosen_slug(s, model, item, requested: str, fallback_text: str) -> str:
+    if item is not None and item.status == "published":
+        return item.slug                       # a live address never changes, so links and Google keep working
+    return cms.unique_slug(s, model, requested or cms.slugify(fallback_text), item.id if item else None)
+
+
+def _saved(item_id, created: bool, base_url: str, slug: str):
+    out = {"ok": True, "message": "Saved.", "slug": slug}
+    if created:
+        out["redirect"] = f"{base_url}/{item_id}/edit"
+    return out
+
+
+@app.get("/admin/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_articles(request: Request):
+    with db.session() as s:
+        items = [cms.article_dict(a) for a in s.scalars(select(Article).order_by(Article.updated_at.desc()))]
+    return _admin_page(request, "admin_articles.html", items=items)
+
+
+@app.get("/admin/articles/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_new(request: Request):
+    return _admin_page(request, "admin_article_form.html", item=None)
+
+
+@app.get("/admin/articles/{article_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_edit(article_id: int, request: Request):
+    with db.session() as s:
+        a = s.get(Article, article_id)
+        if a is None:
+            raise HTTPException(status_code=404)
+        return _admin_page(request, "admin_article_form.html", item=cms.article_dict(a, with_body=True))
+
+
+@app.get("/admin/preview/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_preview(article_id: int, request: Request):
+    with db.session() as s:
+        a = s.get(Article, article_id)
+        if a is None:
+            raise HTTPException(status_code=404)
+        return render_article(request, cms.article_dict(a, with_body=True), preview=True)
+
+
+def _save_article(payload: ArticleIn, article_id: int | None):
+    errors = _slug_errors(payload.slug)
+    if payload.status == "published":
+        if len(payload.description.strip()) < 30:
+            errors["description"] = "Write a description of at least 30 characters before publishing. It is what Google and link previews show."
+        if len(payload.body.strip()) < 100:
+            errors["body"] = "Write at least 100 characters of content before publishing."
+    if errors:
+        return fail(422, "Please fix the highlighted fields.", errors)
+    with db.session() as s:
+        a = s.get(Article, article_id) if article_id else None
+        if article_id and a is None:
+            raise HTTPException(status_code=404)
+        created = a is None
+        slug = _chosen_slug(s, Article, a, payload.slug, payload.title)   # before the new row exists, so nothing half-built is saved
+        if created:
+            a = Article()
+            s.add(a)
+        a.slug = slug
+        a.title = " ".join(payload.title.split())
+        a.description = " ".join(payload.description.split())
+        a.body = clean_text(payload.body)
+        a.status = payload.status
+        a.updated_at = utcnow()
+        if payload.status == "published" and a.published_at is None:
+            a.published_at = utcnow()
+        s.commit()
+        return _saved(a.id, created, "/admin/articles", a.slug)
+
+
+@app.post("/admin/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_create(payload: ArticleIn):
+    return _save_article(payload, None)
+
+
+@app.post("/admin/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_update(article_id: int, payload: ArticleIn):
+    return _save_article(payload, article_id)
+
+
+@app.post("/admin/articles/{article_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_article_delete(article_id: int):
+    with db.session() as s:
+        a = s.get(Article, article_id)
+        if a is None:
+            raise HTTPException(status_code=404)
+        s.delete(a)
+        s.commit()
+    return {"ok": True}
+
+
+@app.get("/admin/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_projects(request: Request):
+    with db.session() as s:
+        items = [cms.project_dict(p) for p in s.scalars(select(Project).order_by(Project.updated_at.desc()))]
+    return _admin_page(request, "admin_projects.html", items=items)
+
+
+@app.get("/admin/projects/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_new(request: Request):
+    return _admin_page(request, "admin_project_form.html", item=None, icons=cms.ICONS)
+
+
+@app.get("/admin/projects/{project_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_edit(project_id: int, request: Request):
+    with db.session() as s:
+        p = s.get(Project, project_id)
+        if p is None:
+            raise HTTPException(status_code=404)
+        return _admin_page(request, "admin_project_form.html", item=cms.project_dict(p, with_body=True), icons=cms.ICONS)
+
+
+@app.get("/admin/preview/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_preview(project_id: int, request: Request):
+    with db.session() as s:
+        p = s.get(Project, project_id)
+        if p is None:
+            raise HTTPException(status_code=404)
+        return render_project(request, cms.project_dict(p, with_body=True), preview=True)
+
+
+def _save_project(payload: ProjectIn, project_id: int | None):
+    errors = _slug_errors(payload.slug)
+    if payload.link_url and not payload.link_url.startswith(("http://", "https://")):
+        errors["link_url"] = FRIENDLY["link_url"]
+    if payload.status == "published":
+        if len(payload.summary.strip()) < 20:
+            errors["summary"] = "Write a short summary (at least 20 characters) before publishing."
+        if len(payload.body.strip()) < 50:
+            errors["body"] = "Write at least 50 characters about the project before publishing."
+    if errors:
+        return fail(422, "Please fix the highlighted fields.", errors)
+    with db.session() as s:
+        p = s.get(Project, project_id) if project_id else None
+        if project_id and p is None:
+            raise HTTPException(status_code=404)
+        created = p is None
+        slug = _chosen_slug(s, Project, p, payload.slug, payload.name)
+        if created:
+            p = Project()
+            s.add(p)
+        p.slug = slug
+        p.name = " ".join(payload.name.split())
+        p.tag = " ".join(payload.tag.split())
+        p.status_label = " ".join(payload.status_label.split())
+        p.summary = " ".join(payload.summary.split())
+        p.icon = payload.icon
+        p.link_url = payload.link_url or None
+        p.body = clean_text(payload.body)
+        p.status = payload.status
+        p.updated_at = utcnow()
+        if payload.status == "published" and p.published_at is None:
+            p.published_at = utcnow()
+        s.commit()
+        return _saved(p.id, created, "/admin/projects", p.slug)
+
+
+@app.post("/admin/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_create(payload: ProjectIn):
+    return _save_project(payload, None)
+
+
+@app.post("/admin/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_update(project_id: int, payload: ProjectIn):
+    return _save_project(payload, project_id)
+
+
+@app.post("/admin/projects/{project_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_project_delete(project_id: int):
+    with db.session() as s:
+        p = s.get(Project, project_id)
+        if p is None:
+            raise HTTPException(status_code=404)
+        s.delete(p)
+        s.commit()
+    return {"ok": True}
+
+
+@app.get("/admin/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_faqs(request: Request):
+    return _admin_page(request, "admin_faqs.html", items=cms.faq_list(published_only=False))
+
+
+@app.post("/admin/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_faq_create(payload: FaqIn):
+    with db.session() as s:
+        last = s.scalar(select(func.max(Faq.position))) or 0
+        s.add(Faq(question=" ".join(payload.question.split()), answer=clean_text(payload.answer),
+                  position=last + 1, published=payload.published))
+        s.commit()
+    return {"ok": True, "message": "Added."}
+
+
+@app.post("/admin/faqs/{faq_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_faq_update(faq_id: int, payload: FaqIn):
+    with db.session() as s:
+        f = s.get(Faq, faq_id)
+        if f is None:
+            raise HTTPException(status_code=404)
+        f.question = " ".join(payload.question.split())
+        f.answer = clean_text(payload.answer)
+        f.published = payload.published
+        s.commit()
+    return {"ok": True, "message": "Saved."}
+
+
+@app.post("/admin/faqs/{faq_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_faq_delete(faq_id: int):
+    with db.session() as s:
+        f = s.get(Faq, faq_id)
+        if f is None:
+            raise HTTPException(status_code=404)
+        s.delete(f)
+        s.commit()
+    return {"ok": True}
+
+
+@app.post("/admin/faqs/{faq_id}/move/{direction}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_faq_move(faq_id: int, direction: str):
+    if direction not in ("up", "down"):
+        raise HTTPException(status_code=404)
+    with db.session() as s:
+        rows = list(s.scalars(select(Faq).order_by(Faq.position, Faq.id)))
+        index = next((i for i, f in enumerate(rows) if f.id == faq_id), None)
+        if index is None:
+            raise HTTPException(status_code=404)
+        swap = index - 1 if direction == "up" else index + 1
+        if 0 <= swap < len(rows):
+            rows[index], rows[swap] = rows[swap], rows[index]
+        for position, f in enumerate(rows, start=1):    # renumber, so the order is always clean
+            f.position = position
+        s.commit()
+    return {"ok": True}
+
+
 # ---------- OLD .php ADDRESSES ----------
 @app.get("/{name}.php", include_in_schema=False)
 def old_php_address(name: str):
@@ -688,7 +995,9 @@ def robots():
 
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
-    paths = [p for p in PAGES if is_indexable(p)] + [f"/articles/{a['slug']}" for a in live_articles()]
+    paths = ([p for p in PAGES if is_indexable(p)]
+             + [f"/articles/{a['slug']}" for a in cms.published_articles()]
+             + [f"/projects/{p['slug']}" for p in cms.published_projects()])
     urls = "".join(f"  <url><loc>{escape(SITE_URL + p)}</loc></url>\n" for p in paths)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")

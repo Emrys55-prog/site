@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
 {% block content %}
+{{ admin_nav("overview") }}
 <section class="page-head"><p class="label">[ ADMIN ]</p><h1>Admin</h1>
   <p class="muted">{{ counts.payments }} payments ({{ counts.completed }} completed) &middot; {{ counts.approved }} published reviews &middot; {{ counts.messages }} messages</p></section>
 

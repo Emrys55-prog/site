@@ -50,6 +50,39 @@ def seed_approved_reviews(n, text=True):
         make_review(pid, rating=5, text=f"Review text {i}" if text else None, name=f"Client {i}")
 
 
+def make_article(slug="my-post", status="published", title="How callbacks work", description="A practical guide to M-Pesa callbacks for developers.", body=None):
+    from app.models import Article
+    with db.session() as s:
+        a = Article(slug=slug, title=title, description=description, status=status,
+                    body=body or "## Why it matters\n\nA callback tells your server the result of a payment. " * 3,
+                    published_at=utcnow() if status == "published" else None)
+        s.add(a)
+        s.commit()
+        return a.id
+
+
+def make_project(slug="shop-checkout", status="published", name="Shop checkout", **kw):
+    from app.models import Project
+    with db.session() as s:
+        p = Project(slug=slug, name=name, tag=kw.get("tag", "E-commerce"), status_label=kw.get("status_label", "Completed"),
+                    summary=kw.get("summary", "An M-Pesa checkout for an online shop."),
+                    body=kw.get("body", "## What it does\n\nTakes payments at checkout and records each one once."),
+                    icon=kw.get("icon", "globe"), link_url=kw.get("link_url"), status=status,
+                    published_at=utcnow() if status == "published" else None)
+        s.add(p)
+        s.commit()
+        return p.id
+
+
+def make_faq(question="Do you work remotely?", answer="Yes, from Nairobi.", position=1, published=True):
+    from app.models import Faq
+    with db.session() as s:
+        f = Faq(question=question, answer=answer, position=position, published=published)
+        s.add(f)
+        s.commit()
+        return f.id
+
+
 def sign(body: bytes, secret=SECRET):
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
@@ -67,7 +100,7 @@ def basic(user="admin", password="pw"):
 
 ALL_PAGES = ["/", "/crawpay", "/projects", "/reviews", "/privacy", "/services", "/services/mpesa-integration",
              "/services/backend-development", "/services/hosting", "/case-studies/daraja-platform", "/about",
-             "/articles", "/articles/stk-push-callback-not-arriving"]
+             "/articles"]
 
 
 # ---------- pages ----------
@@ -108,7 +141,7 @@ def test_docs_are_off_by_default():
 
 # ---------- drafts, sitemap, robots ----------
 DRAFT_PAGES = ["/services", "/services/mpesa-integration", "/services/backend-development", "/services/hosting",
-               "/case-studies/daraja-platform", "/about", "/articles/stk-push-callback-not-arriving"]
+               "/case-studies/daraja-platform", "/about"]
 
 
 @pytest.mark.parametrize("path", DRAFT_PAGES)
@@ -123,16 +156,6 @@ def test_sitemap_has_real_pages_only():
         assert f"<loc>https://techyamacraw.co.ke{path}</loc>" in xml if path != "/" else "<loc>https://techyamacraw.co.ke/</loc>" in xml
     for hidden in ["/services", "/about", "/articles", "/reviews", "/admin"]:
         assert f"techyamacraw.co.ke{hidden}<" not in xml
-
-
-def test_sitemap_adds_pages_when_they_are_no_longer_drafts(monkeypatch):
-    from app import content, main
-    monkeypatch.setitem(content.ARTICLES[0], "draft", False)
-    monkeypatch.setitem(main.PAGES["/about"], "draft", True)
-    xml = client.get("/sitemap.xml").text
-    assert "/articles/stk-push-callback-not-arriving" in xml and "<loc>https://techyamacraw.co.ke/articles</loc>" in xml
-    text = client.get("/articles/stk-push-callback-not-arriving").text
-    assert '"@type": "Article"' in text.replace('":"', '": "') or '"@type":"Article"' in text
 
 
 def test_robots_hides_admin_and_api_and_lists_sitemap():
@@ -151,7 +174,8 @@ def test_open_graph_and_twitter_tags_with_absolute_image():
     assert 'property="og:image" content="https://techyamacraw.co.ke/static/images/og-image.png"' in text
     assert 'name="twitter:card" content="summary_large_image"' in text
     assert 'property="og:site_name"' in text and 'property="og:image:width" content="1200"' in text
-    assert 'property="og:type" content="article"' in client.get("/articles/stk-push-callback-not-arriving").text
+    make_article("og-post")
+    assert 'property="og:type" content="article"' in client.get("/articles/og-post").text
     assert client.get("/static/images/og-image.png").status_code == 200
 
 
@@ -236,7 +260,7 @@ def test_static_urls_are_versioned_and_theme_toggle_present():
 
 def test_home_sections_forms_workflow_and_review_dialog():
     text = client.get("/").text
-    for marker in ['id="services"', 'id="work"', 'id="process"', 'id="faq"', 'id="contact"', 'id="pay-form"',
+    for marker in ['id="services"', 'id="work"', 'id="process"', 'id="contact"', 'id="pay-form"',
                    'id="contact-form"', 'class="hero-visual"', 'name="website"', 'class="flow"', 'id="review-dialog"']:
         assert marker in text
     assert text.count('class="num-circle"') == 4 and "From first conversation" in text
@@ -714,3 +738,328 @@ def test_review_popup_is_switched_off_on_the_admin_page(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     assert "data-no-review" in client.get("/admin", headers=basic()).text
     assert "data-no-review" not in client.get("/").text
+
+
+
+# ============================================================
+# Content management: articles, projects, FAQs
+# ============================================================
+from app import cms, markup
+
+
+# ---------- the safe text format ----------
+def test_markup_basics():
+    html = markup.render("## Title\n\nSome **bold** and *italic* and `code`.\n\n- one\n- two\n\n1. first\n2. second")
+    assert "<h2>Title</h2>" in html and "<strong>bold</strong>" in html and "<em>italic</em>" in html
+    assert "<code>code</code>" in html and "<ul><li>one</li><li>two</li></ul>" in html and "<ol><li>first</li><li>second</li></ol>" in html
+
+
+def test_markup_single_hash_becomes_h2_so_there_is_one_h1():
+    assert "<h1>" not in markup.render("# Big") and "<h2>Big</h2>" in markup.render("# Big")
+
+
+def test_markup_escapes_html_and_scripts():
+    html = markup.render("<script>alert(1)</script> and <img src=x onerror=alert(1)>")
+    assert "<script>" not in html and "&lt;script&gt;" in html and "<img" not in html
+
+
+def test_markup_only_allows_safe_links():
+    assert 'href="https://example.com"' in markup.render("[ok](https://example.com)")
+    assert 'rel="noopener noreferrer"' in markup.render("[ok](https://example.com)")
+    assert 'href="/about"' in markup.render("[me](/about)") and 'href="mailto:a@b.co"' in markup.render("[mail](mailto:a@b.co)")
+    for bad in ["javascript:alert(1)", "data:text/html,hi", "//evil.example", "vbscript:x"]:
+        out = markup.render(f"[click]({bad})")
+        assert "href=" not in out and "click" in out
+
+
+def test_markup_code_blocks_are_escaped_and_closed():
+    html = markup.render("```\n<b>raw</b> & more\n```\n\nafter")
+    assert "<pre><code>&lt;b&gt;raw&lt;/b&gt; &amp; more</code></pre>" in html and "<p>after</p>" in html
+    assert "<pre><code>x</code></pre>" in markup.render("```\nx")      # an unfinished block still closes
+
+
+# ---------- starter content ----------
+def test_starter_content_is_added_once_and_stays_deleted():
+    from app.models import Article, Faq
+    cms.seed_defaults()
+    with db.session() as s:
+        assert len(s.scalars(select(Faq)).all()) == 4
+        arts = s.scalars(select(Article)).all()
+        assert len(arts) == 3 and all(a.status == "draft" for a in arts)
+    cms.seed_defaults()                                            # a second start adds nothing
+    with db.session() as s:
+        assert len(s.scalars(select(Faq)).all()) == 4
+        for f in s.scalars(select(Faq)).all():
+            s.delete(f)
+        s.commit()
+    cms.seed_defaults()                                            # deleted FAQs do not come back
+    with db.session() as s:
+        assert s.scalars(select(Faq)).all() == []
+    assert client.get("/articles/stk-push-callback-not-arriving").status_code == 404   # starter articles are drafts
+
+
+# ---------- public articles ----------
+def test_published_article_gets_a_page_and_is_linked_everywhere():
+    make_article("callbacks-guide", title="How callbacks work")
+    page = client.get("/articles/callbacks-guide")
+    assert page.status_code == 200 and "How callbacks work" in page.text and "<h2>Why it matters</h2>" in page.text
+    assert 'rel="canonical" href="https://techyamacraw.co.ke/articles/callbacks-guide"' in page.text
+    assert '"@type":"Article"' in page.text.replace(" ", "") and '"@type":"BreadcrumbList"' in page.text.replace(" ", "")
+    assert 'name="robots"' not in page.text
+    assert "How callbacks work" in client.get("/articles").text and 'href="/articles/callbacks-guide"' in client.get("/").text
+    xml = client.get("/sitemap.xml").text
+    assert "/articles/callbacks-guide" in xml and "<loc>https://techyamacraw.co.ke/articles</loc>" in xml
+
+
+def test_draft_articles_are_hidden_from_everyone_public():
+    make_article("secret-draft", status="draft", title="Not ready")
+    assert client.get("/articles/secret-draft").status_code == 404
+    for path in ["/articles", "/", "/sitemap.xml"]:
+        assert "secret-draft" not in client.get(path).text and "Not ready" not in client.get(path).text
+
+
+def test_articles_page_is_noindex_until_something_is_published():
+    page = client.get("/articles").text
+    assert 'name="robots" content="noindex"' in page and "No articles yet" in page
+    assert "<loc>https://techyamacraw.co.ke/articles</loc>" not in client.get("/sitemap.xml").text
+
+
+def test_article_page_links_to_other_articles():
+    make_article("one", title="First one")
+    make_article("two", title="Second two")
+    page = client.get("/articles/one").text
+    assert "More articles" in page and "Second two" in page and page.count("First one") >= 1
+
+
+# ---------- public projects ----------
+def test_published_project_gets_a_page_and_a_tile():
+    make_project(link_url="https://github.com/Emrys55-prog/shop")
+    page = client.get("/projects/shop-checkout")
+    assert page.status_code == 200 and "Shop checkout" in page.text and "What it does" in page.text
+    assert 'href="https://github.com/Emrys55-prog/shop"' in page.text and 'rel="noopener noreferrer"' in page.text
+    assert 'href="/projects/shop-checkout"' in client.get("/projects").text
+    assert 'href="/projects/shop-checkout"' in client.get("/").text
+    assert "/projects/shop-checkout" in client.get("/sitemap.xml").text
+
+
+def test_draft_projects_are_hidden_and_built_in_projects_stay_first():
+    make_project("hidden", status="draft", name="Hidden one")
+    make_project("live-one", name="Live one")
+    assert client.get("/projects/hidden").status_code == 404 and "Hidden one" not in client.get("/projects").text
+    page = client.get("/projects").text
+    assert page.index("CrawPay") < page.index("Live one")
+
+
+def test_home_shows_at_most_four_project_tiles():
+    for i in range(5):
+        make_project(f"p{i}", name=f"Extra {i}")
+    home = client.get("/").text
+    assert home.count('class="tile"') == 4
+    assert client.get("/projects").text.count('class="tile"') == 7      # 2 built in + 5 new
+
+
+# ---------- public FAQs ----------
+def test_faqs_show_in_order_and_unpublished_ones_stay_hidden():
+    make_faq("Second question?", "Second answer", position=2)
+    make_faq("First question?", "First answer with **bold**", position=1)
+    make_faq("Hidden question?", "Hidden", position=3, published=False)
+    home = client.get("/").text
+    assert home.index("First question?") < home.index("Second question?")
+    assert "Hidden question?" not in home and "<strong>bold</strong>" in home and 'id="faq"' in home
+
+
+def test_faq_section_disappears_when_there_are_no_questions():
+    assert 'id="faq"' not in client.get("/").text
+
+
+def test_faq_answers_cannot_inject_html():
+    make_faq("Safe?", "<script>alert(1)</script>")
+    assert "<script>alert(1)</script>" not in client.get("/").text
+
+
+# ---------- admin: protection ----------
+CMS_POSTS = ["/admin/articles", "/admin/articles/1", "/admin/articles/1/delete", "/admin/projects", "/admin/projects/1",
+             "/admin/projects/1/delete", "/admin/faqs", "/admin/faqs/1", "/admin/faqs/1/delete", "/admin/faqs/1/move/up"]
+CMS_GETS = ["/admin/articles", "/admin/articles/new", "/admin/articles/1/edit", "/admin/projects", "/admin/projects/new",
+            "/admin/projects/1/edit", "/admin/faqs", "/admin/preview/articles/1", "/admin/preview/projects/1"]
+
+
+@pytest.mark.parametrize("path", CMS_GETS)
+def test_content_admin_pages_need_a_login(path, monkeypatch):
+    assert client.get(path).status_code == 404                        # no password set: the admin does not exist
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    assert client.get(path).status_code == 401
+
+
+@pytest.mark.parametrize("path", CMS_POSTS)
+def test_content_changes_need_login_and_the_custom_header(path, monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    body = {"title": "x" * 5, "name": "xx", "question": "Question?", "answer": "Answer."}
+    assert client.post(path, json=body).status_code == 401
+    assert client.post(path, json=body, headers=basic()).status_code == 403
+
+
+# ---------- admin: articles ----------
+@pytest.fixture
+def admin(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    return {**basic(), "x-admin-action": "1"}
+
+
+GOOD_ARTICLE = {"title": "Why Callbacks Fail", "description": "A short guide to why M-Pesa callbacks fail and how to fix them.",
+                "body": "## The problem\n\n" + "Callbacks can fail for many reasons. " * 6, "status": "draft"}
+
+
+def test_create_article_makes_a_draft_and_sends_you_to_the_editor(admin):
+    r = client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
+    assert r.status_code == 200 and r.json()["slug"] == "why-callbacks-fail" and r.json()["redirect"] == "/admin/articles/1/edit"
+    assert client.get("/articles/why-callbacks-fail").status_code == 404      # still a draft
+    page = client.get("/admin/articles/1/edit", headers=basic()).text
+    assert "Why Callbacks Fail" in page and "The problem" in page
+
+
+def test_slugs_are_made_from_the_title_and_kept_unique(admin):
+    for _ in range(2):
+        client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Ünïcode & Symbols!!"}, headers=admin)
+    with db.session() as s:
+        from app.models import Article
+        assert [a.slug for a in s.scalars(select(Article).order_by(Article.id))] == ["why-callbacks-fail", "why-callbacks-fail-2", "unicode-symbols"]
+
+
+def test_article_validation(admin):
+    assert client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Hi"}, headers=admin).status_code == 422
+    r = client.post("/admin/articles", json={**GOOD_ARTICLE, "slug": "Bad Slug!"}, headers=admin)
+    assert r.status_code == 422 and "slug" in r.json()["errors"]
+
+
+def test_publishing_needs_a_real_description_and_content(admin):
+    r = client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published", "description": "short", "body": "tiny"}, headers=admin)
+    assert r.status_code == 422 and set(r.json()["errors"]) == {"description", "body"}
+    assert client.post("/admin/articles", json={**GOOD_ARTICLE, "description": "short", "body": "tiny"}, headers=admin).status_code == 200   # a draft may be rough
+
+
+def test_publishing_makes_it_appear_automatically_and_unpublishing_removes_it(admin):
+    client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
+    assert client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published"}, headers=admin).status_code == 200
+    page = client.get("/articles/why-callbacks-fail")
+    assert page.status_code == 200 and "The problem" in page.text
+    assert "Why Callbacks Fail" in client.get("/").text and "/articles/why-callbacks-fail" in client.get("/sitemap.xml").text
+    client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "draft"}, headers=admin)
+    assert client.get("/articles/why-callbacks-fail").status_code == 404
+    assert "why-callbacks-fail" not in client.get("/sitemap.xml").text
+
+
+def test_a_published_address_never_changes(admin):
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    r = client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published", "title": "A New Title", "slug": "something-else"}, headers=admin)
+    assert r.json()["slug"] == "why-callbacks-fail"
+    page = client.get("/articles/why-callbacks-fail").text
+    assert "A New Title" in page
+    assert client.get("/articles/something-else").status_code == 404
+
+
+def test_edit_changes_the_content_and_the_page_follows(admin):
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published", "body": "## Brand new section\n\n" + "Fresh words here. " * 10}, headers=admin)
+    assert "Brand new section" in client.get("/articles/why-callbacks-fail").text
+
+
+def test_preview_shows_a_draft_only_to_the_admin(admin):
+    client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
+    page = client.get("/admin/preview/articles/1", headers=basic())
+    assert page.status_code == 200 and "Preview" in page.text and 'name="robots" content="noindex"' in page.text and "The problem" in page.text
+    assert client.get("/admin/preview/articles/1").status_code == 401
+    assert client.get("/admin/preview/articles/99", headers=basic()).status_code == 404
+
+
+def test_delete_article(admin):
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    assert client.post("/admin/articles/1/delete", headers=admin).json() == {"ok": True}
+    assert client.get("/articles/why-callbacks-fail").status_code == 404
+    assert client.post("/admin/articles/1/delete", headers=admin).status_code == 404
+    assert client.post("/admin/articles/99", json=GOOD_ARTICLE, headers=admin).status_code == 404
+
+
+def test_article_list_page_shows_status_and_links(admin):
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Second draft"}, headers=admin)
+    page = client.get("/admin/articles", headers=basic()).text
+    for text in ["Why Callbacks Fail", "Second draft", "View live", "/admin/preview/articles/2", "New article"]:
+        assert text in page
+
+
+# ---------- admin: projects ----------
+GOOD_PROJECT = {"name": "Shop Checkout", "tag": "E-commerce", "status_label": "Completed",
+                "summary": "An M-Pesa checkout for an online shop.", "icon": "globe", "link_url": "",
+                "body": "## What it does\n\nTakes payments at checkout and records each one once.", "status": "draft"}
+
+
+def test_create_and_publish_a_project_makes_a_tile_and_a_page(admin):
+    r = client.post("/admin/projects", json=GOOD_PROJECT, headers=admin)
+    assert r.json()["slug"] == "shop-checkout" and r.json()["redirect"] == "/admin/projects/1/edit"
+    assert client.get("/projects/shop-checkout").status_code == 404
+    client.post("/admin/projects/1", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    assert client.get("/projects/shop-checkout").status_code == 200
+    assert "Shop Checkout" in client.get("/projects").text and "Shop Checkout" in client.get("/").text
+    assert "/projects/shop-checkout" in client.get("/sitemap.xml").text
+
+
+def test_project_validation(admin):
+    assert client.post("/admin/projects", json={**GOOD_PROJECT, "icon": "rocket"}, headers=admin).status_code == 422
+    r = client.post("/admin/projects", json={**GOOD_PROJECT, "link_url": "javascript:alert(1)"}, headers=admin)
+    assert r.status_code == 422 and "link_url" in r.json()["errors"]
+    r = client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published", "summary": "short", "body": "tiny"}, headers=admin)
+    assert r.status_code == 422 and set(r.json()["errors"]) == {"summary", "body"}
+
+
+def test_project_slug_is_locked_once_published_and_preview_works(admin):
+    client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    r = client.post("/admin/projects/1", json={**GOOD_PROJECT, "status": "published", "name": "Renamed", "slug": "other"}, headers=admin)
+    assert r.json()["slug"] == "shop-checkout"
+    client.post("/admin/projects", json={**GOOD_PROJECT, "name": "Draft Project"}, headers=admin)
+    assert "Preview" in client.get("/admin/preview/projects/2", headers=basic()).text
+
+
+def test_delete_project_and_list_page(admin):
+    client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    page = client.get("/admin/projects", headers=basic()).text
+    assert "Shop Checkout" in page and "/admin/projects/1/edit" in page
+    assert client.post("/admin/projects/1/delete", headers=admin).json() == {"ok": True}
+    assert client.get("/projects/shop-checkout").status_code == 404
+    assert client.get("/admin/projects/1/edit", headers=basic()).status_code == 404
+
+
+# ---------- admin: FAQs ----------
+def test_add_edit_and_delete_a_faq(admin):
+    assert client.post("/admin/faqs", json={"question": "Do you work remotely?", "answer": "Yes, from Nairobi."}, headers=admin).json()["ok"]
+    assert "Do you work remotely?" in client.get("/").text
+    assert client.post("/admin/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": True}, headers=admin).json()["ok"]
+    assert "Changed question?" in client.get("/").text
+    client.post("/admin/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": False}, headers=admin)
+    assert "Changed question?" not in client.get("/").text                      # hidden, but still in the admin
+    assert "Changed question?" in client.get("/admin/faqs", headers=basic()).text
+    assert client.post("/admin/faqs/1/delete", headers=admin).json() == {"ok": True}
+    assert client.post("/admin/faqs/1/delete", headers=admin).status_code == 404
+
+
+def test_faq_validation(admin):
+    r = client.post("/admin/faqs", json={"question": "Hi", "answer": "x"}, headers=admin)
+    assert r.status_code == 422 and set(r.json()["errors"]) == {"question", "answer"}
+
+
+def test_faq_order_can_be_changed(admin):
+    for q in ["Alpha question?", "Bravo question?", "Charlie question?"]:
+        client.post("/admin/faqs", json={"question": q, "answer": "An answer."}, headers=admin)
+    client.post("/admin/faqs/3/move/up", headers=admin)          # Charlie above Bravo
+    home = client.get("/").text
+    assert home.index("Alpha question?") < home.index("Charlie question?") < home.index("Bravo question?")
+    client.post("/admin/faqs/1/move/down", headers=admin)        # Alpha below Charlie
+    home = client.get("/").text
+    assert home.index("Charlie question?") < home.index("Alpha question?")
+    assert client.post("/admin/faqs/1/move/sideways", headers=admin).status_code == 404
+    assert client.post("/admin/faqs/99/move/up", headers=admin).status_code == 404
+    client.post("/admin/faqs/2/move/up", headers=admin)          # already near the top: nothing breaks
+    from app.models import Faq
+    with db.session() as s:
+        assert sorted(f.position for f in s.scalars(select(Faq))) == [1, 2, 3]

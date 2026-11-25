@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+{% if preview %}<p class="draft-banner">Preview: this is how the project page will look.</p>{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/projects">Projects</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ project.name }}</span></nav>
+<section class="page-head" data-reveal>
+  <p class="label">{% if project.tag %}{{ project.tag }}{% else %}Project{% endif %}{% if project.status %} &middot; <span class="chip-draft">{{ project.status }}</span>{% endif %}</p>
+  <h1>{{ project.name }}</h1>
+  {% if project.summary %}<p class="lead">{{ project.summary }}</p>{% endif %}
+  {% if project.link_url %}<p class="actions"><a class="button" href="{{ project.link_url }}" target="_blank" rel="noopener noreferrer">View the project &nearr;</a></p>{% endif %}
+</section>
+<section class="panel prose rich" data-reveal>{{ project.body_html | safe }}</section>
+<p class="more"><a href="/projects">&larr; All projects</a></p>
+<section class="block"><div class="panel contact" data-reveal>
+  <h2>Have a similar project in mind?</h2>
+  <p>Tell me what you are building and I will reply within a day.</p>
+  <p class="actions"><a class="button" href="/#contact">Start a project</a></p>
+</div></section>
+{% endblock %}

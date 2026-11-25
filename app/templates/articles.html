@@ -6,11 +6,12 @@
   <h1>Articles on M-Pesa and payment systems</h1>
   <p class="lead">Practical notes from building payment integrations in Kenya.</p>
 </section>
+{% if articles %}
 <ul class="article-list">
   {% for a in articles %}
   <li class="panel" data-reveal>
     <a class="card-link" href="/articles/{{ a.slug }}">
-      <p class="label">{{ a.date | long_date }} &middot; {{ a.read_min }} min read{% if a.draft %} &middot; <span class="chip-draft">Draft</span>{% endif %}</p>
+      <p class="label">{{ a.date | long_date }} &middot; {{ a.read_min }} min read</p>
       <h2>{{ a.title }}</h2>
       <p>{{ a.description }}</p>
       <span class="more-link">Read article &rarr;</span>
@@ -18,4 +19,7 @@
   </li>
   {% endfor %}
 </ul>
+{% else %}
+<div class="panel empty" data-reveal><p>No articles yet. The first ones are on the way.</p></div>
+{% endif %}
 {% endblock %}
