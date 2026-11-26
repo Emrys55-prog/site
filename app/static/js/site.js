@@ -132,7 +132,7 @@
         if (statusEl) { statusEl.textContent = "The payment was not completed. You can try again."; statusEl.className = "form-status bad"; }
         return;
       }
-      if (tries < 40) setTimeout(function () { pollPayment(id, statusEl, tries + 1); }, 3000);   // about two minutes
+      if (tries < 68) setTimeout(function () { pollPayment(id, statusEl, tries + 1); }, tries < 20 ? 3000 : 5000);   // about five minutes
     });
   }
 
@@ -162,6 +162,26 @@
         .catch(function () { status.textContent = "Network problem. Please try again."; status.className = "form-status bad"; })
         .then(function () { submit.disabled = false; });
     });
+
+    // Coming back to this tab (for example after entering the M-Pesa PIN in another app): check at once,
+    // because phones pause background tabs
+    var recheck = function () {
+      if (document.body.hasAttribute("data-no-review") || dialog.open) return;
+      var pending = storedPayment();
+      if (!pending) return;
+      fetchStatus(pending.id).then(function (d) {
+        if (!d) return;
+        if (d.status === "completed") {
+          var payStatus = $("#pay-form .form-status");
+          if (payStatus) { payStatus.textContent = "Payment received. Thank you!"; payStatus.className = "form-status good"; }
+          if (d.can_review) openReview(pending.id); else clearPayment();
+        } else if (d.status === "failed") {
+          clearPayment();
+        }
+      });
+    };
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") recheck(); });
+    window.addEventListener("focus", recheck);
 
     // Back on the site later (same browser): check the last payment once
     var last = document.body.hasAttribute("data-no-review") ? null : storedPayment();   // never on the admin page
