@@ -38,6 +38,11 @@ def normalize_phone(raw: str):
 
 
 def request_stk_push(phone: str, amount: int, reference: str) -> dict:
+    if os.getenv("PAYMENTS_FAKE") == "1":
+        # LOCAL TESTING ONLY: pretend the gateway accepted the request, so you can test the
+        # payment -> webhook -> review popup flow with Postman. Never set this on the live site.
+        return {"checkout_request_id": "FAKE-" + reference[:8]}
+
     url = os.getenv("PAYMENTS_API_URL")
     key = os.getenv("PAYMENTS_API_KEY")
     if not url or not key:
