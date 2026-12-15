@@ -5,8 +5,8 @@ import unicodedata
 from sqlalchemy import func, select
 
 from app import db, markup
-from app.content import ARTICLES as STARTER_ARTICLES
-from app.models import Article, Faq, Project, SiteSetting, utcnow
+from app.content import ARTICLES as STARTER_ARTICLES, CONTENT_PAGES
+from app.models import Article, Faq, Project, SitePage, SiteSetting, utcnow
 
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 ICONS = ("generic", "payments", "code", "globe", "phone", "chart")
@@ -108,3 +108,82 @@ def seed_defaults() -> None:
                               body=_starter_body(a["sections"])))
         s.add(SiteSetting(key="seeded_v1", value="1"))
         s.commit()
+
+
+# ---------- editable content pages (services, case study, About) ----------
+PAGE_KEYS = {path.strip("/").replace("/", "--"): path for path in CONTENT_PAGES}   # "services--hosting" -> "/services/hosting"
+
+
+def has_placeholder(*texts: str) -> bool:
+    """True while any "[Placeholder: ...]" note is still in the text. Such text must not go live."""
+    return any("[placeholder" in (t or "").lower() for t in texts)
+
+
+def faq_to_text(pairs) -> str:
+    return "\n\n".join(f"Q: {q}\nA: {a}" for q, a in pairs)
+
+
+def parse_faq(text: str):
+    """Read "Q: question" / "A: answer" blocks. Returns (list of (question, answer), error or None)."""
+    items, question, answer = [], None, []
+
+    def close():
+        if question is None:
+            return None
+        a = "\n".join(answer).strip()
+        if not question.strip() or not a:
+            return f'Every question needs an answer: "{question.strip()[:40]}"'
+        items.append((question.strip(), a))
+        return None
+
+    for raw in (text or "").replace("\r\n", "\n").split("\n"):
+        line = raw.strip()
+        if line.startswith("Q:"):
+            problem = close()
+            if problem:
+                return [], problem
+            question, answer = line[2:].strip(), []
+        elif line.startswith("A:"):
+            if question is None:
+                return [], "Start with a line beginning Q: before the first answer."
+            answer.append(line[2:].strip())
+        elif line:
+            if question is None:
+                return [], "Start with a line beginning Q: for the first question."
+            if answer:
+                answer.append(line)
+            else:
+                question += " " + line
+        elif answer:
+            answer.append("")
+    problem = close()
+    return (items, None) if problem is None else ([], problem)
+
+
+def _page_defaults(path: str) -> dict:
+    c = CONTENT_PAGES[path]
+    return {"title": c["title"], "description": c["description"], "h1": c["h1"], "lead": c["lead"],
+            "body": _starter_body(c["sections"]) if c.get("sections") else "",
+            "faq": faq_to_text(c.get("faq", [])), "status": "draft" if c["draft"] else "published"}
+
+
+def page_fields(path: str) -> dict:
+    """The editable fields of a page: what is saved in the database, or the starter text."""
+    data = _page_defaults(path)
+    with db.session() as s:
+        row = s.get(SitePage, path)
+    if row is not None:
+        data.update(title=row.title, description=row.description, h1=row.h1, lead=row.lead,
+                    body=row.body, faq=row.faq, status=row.status)
+    return data
+
+
+def get_page(path: str) -> dict:
+    """Everything a content page needs: the fixed layout plus the editable text, ready to show."""
+    c, data = CONTENT_PAGES[path], page_fields(path)
+    pairs, _ = parse_faq(data["faq"])
+    return {"path": path, "label": c["label"], "crumbs": c["crumbs"], "cta": c.get("cta"), "cards": c.get("cards"),
+            "title": data["title"], "description": data["description"], "h1": data["h1"], "lead": data["lead"],
+            "status": data["status"], "draft": data["status"] != "published",
+            "body": data["body"], "body_html": markup.render(data["body"]),
+            "faq": [(q, markup.render(a)) for q, a in pairs]}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
+{% block content %}
+{{ admin_nav("pages", admin_url) }}
+<section class="page-head"><p class="label">[ EDIT PAGE ]</p><h1>{{ fields.h1 }}</h1>
+  <p class="muted small">Page address (fixed): {{ path }}</p></section>
+<form class="panel form admin-form cms-form" data-endpoint="{{ admin_url }}/pages/{{ key }}" novalidate>
+  <label for="f-title">Page title (shown in the browser tab and in Google)</label>
+  <input id="f-title" name="title" type="text" maxlength="200" value="{{ fields.title }}">
+  <small class="err" data-for="title"></small>
+
+  <label for="f-description">Short description (shown in Google and link previews)</label>
+  <textarea id="f-description" name="description" rows="2" maxlength="300">{{ fields.description }}</textarea>
+  <small class="err" data-for="description"></small>
+
+  <label for="f-h1">Main heading on the page</label>
+  <input id="f-h1" name="h1" type="text" maxlength="200" value="{{ fields.h1 }}">
+  <small class="err" data-for="h1"></small>
+
+  <label for="f-lead">Intro line under the heading</label>
+  <textarea id="f-lead" name="lead" rows="2" maxlength="400">{{ fields.lead }}</textarea>
+  <small class="err" data-for="lead"></small>
+
+  <label for="f-body">Page text</label>
+  <textarea id="f-body" class="mono" name="body" rows="18" maxlength="50000">{{ fields.body }}</textarea>
+  <small class="err" data-for="body"></small>
+  <details class="panel format-help"><summary>Formatting help</summary>
+    <div class="help-body">
+      <p><code>## Heading</code> &nbsp; <code>- bullet point</code> &nbsp; <code>1. numbered point</code></p>
+      <p><code>**bold**</code> &nbsp; <code>*italic*</code> &nbsp; <code>[link text](https://example.com)</code></p>
+      <p>Leave a blank line between paragraphs. Any note written as <code>[Placeholder: ...]</code> must be replaced before the page can be published.</p>
+    </div></details>
+
+  <label for="f-faq">Common questions (optional)</label>
+  <textarea id="f-faq" class="mono" name="faq" rows="10" maxlength="20000" placeholder="Q: How long does it take?&#10;A: It depends on the project. I give an estimate after we talk.">{{ fields.faq }}</textarea>
+  <small class="err" data-for="faq"></small>
+  <p class="muted small">Write each question on a line starting <code>Q:</code> and its answer on a line starting <code>A:</code>. Leave a blank line between questions.</p>
+
+  <label for="f-status">Status</label>
+  <select id="f-status" name="status">
+    <option value="draft"{% if fields.status != "published" %} selected{% endif %}>Draft (hidden from Google, with a "Draft" notice)</option>
+    <option value="published"{% if fields.status == "published" %} selected{% endif %}>Published (indexed, added to the sitemap)</option>
+  </select>
+
+  <p class="actions">
+    <button class="button" type="submit">Save</button>
+    <a class="button ghost" href="{{ admin_url }}/preview/pages/{{ key }}" target="_blank" rel="noopener">Preview</a>
+    <a class="button ghost" href="{{ admin_url }}/pages">Back</a>
+  </p>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>
+<script src="{{ asset('js/admin.js') }}" defer></script>
+{% endblock %}

@@ -117,3 +117,18 @@ class SiteSetting(Base):
 
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[str] = mapped_column(String(200), default="")
+
+
+class SitePage(Base):
+    """The editable text of a content page (services, case study, About). The address and layout stay fixed."""
+    __tablename__ = "site_pages"
+
+    path: Mapped[str] = mapped_column(String(120), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(String(300), default="")
+    h1: Mapped[str] = mapped_column(String(200))
+    lead: Mapped[str] = mapped_column(String(400), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    faq: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

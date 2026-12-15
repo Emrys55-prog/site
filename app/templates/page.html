@@ -3,7 +3,7 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   {% for name, url in page.crumbs %}{% if not loop.last %}<a href="{{ url }}">{{ name }}</a> <span aria-hidden="true">/</span> {% else %}<span aria-current="page">{{ name }}</span>{% endif %}{% endfor %}
 </nav>
-{% if page.draft %}<p class="draft-banner">Draft: this page is a placeholder and its content is coming soon. It is hidden from search engines until it is finished.</p>{% endif %}
+{% if preview %}<p class="draft-banner">Preview: this is how the page will look. {% if page.draft %}It is a draft, so visitors cannot see it yet.{% else %}It is published.{% endif %}</p>{% elif page.draft %}<p class="draft-banner">Draft: this page is a placeholder and its content is coming soon. It is hidden from search engines until it is finished.</p>{% endif %}
 
 <section class="page-head" data-reveal>
   <p class="label">[ {{ page.label }} ]</p>
@@ -20,22 +20,16 @@
 </ul>
 {% endif %}
 
-<div class="prose-stack">
-  {% for s in page.sections %}
-  <section class="panel prose" data-reveal>
-    <h2>{{ s.h }}</h2>
-    {% for p in s.get("paras", []) %}<p>{{ p }}</p>{% endfor %}
-    {% if s.get("items") %}<ul class="checks">{% for i in s["items"] %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
-  </section>
-  {% endfor %}
-</div>
+{% if page.body_html %}
+<section class="panel prose rich" data-reveal>{{ page.body_html | safe }}</section>
+{% endif %}
 
 {% if page.faq %}
 <section class="block">
   <h2 class="section-title" data-reveal>Common questions</h2>
   <div class="faq">
-    {% for q, a in page.faq %}
-    <details class="panel" data-reveal><summary>{{ q }}</summary><p>{{ a }}</p></details>
+    {% for q, a_html in page.faq %}
+    <details class="panel" data-reveal><summary>{{ q }}</summary><div class="faq-answer">{{ a_html | safe }}</div></details>
     {% endfor %}
   </div>
 </section>

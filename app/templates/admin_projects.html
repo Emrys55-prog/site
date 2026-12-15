@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "partials/admin_nav.html" import admin_nav %}
 {% block content %}
-{{ admin_nav("projects") }}
-<div class="head-row"><h1>Projects</h1><a class="button" href="/admin/projects/new">New project</a></div>
+{{ admin_nav("projects", admin_url) }}
+<div class="head-row"><h1>Projects</h1><a class="button" href="{{ admin_url }}/projects/new">New project</a></div>
 <p class="muted small">A published project appears as a tile on the Projects page and the home page, and gets its own page. CrawPay and the Daraja case study are built in and always shown first.</p>
 {% if items %}
 <ul class="admin-list">
@@ -11,10 +11,10 @@
     <p><b>{{ p.name }}</b> <span class="status-chip {{ 'completed' if p.publish_status == 'published' else '' }}">{{ p.publish_status }}</span></p>
     <p class="muted small">/projects/{{ p.slug }} &middot; {{ p.tag or "no tag" }} &middot; updated {{ p.modified }}</p>
     <p class="actions">
-      <a class="button small" href="/admin/projects/{{ p.id }}/edit">Edit</a>
-      <a class="button small ghost" href="/admin/preview/projects/{{ p.id }}" target="_blank" rel="noopener">Preview</a>
+      <a class="button small" href="{{ admin_url }}/projects/{{ p.id }}/edit">Edit</a>
+      <a class="button small ghost" href="{{ admin_url }}/preview/projects/{{ p.id }}" target="_blank" rel="noopener">Preview</a>
       {% if p.publish_status == "published" %}<a class="button small ghost" href="/projects/{{ p.slug }}" target="_blank" rel="noopener">View live</a>{% endif %}
-      <button class="button small ghost" type="button" data-post="/admin/projects/{{ p.id }}/delete" data-confirm="Delete this project permanently?">Delete</button>
+      <button class="button small ghost" type="button" data-post="{{ admin_url }}/projects/{{ p.id }}/delete" data-confirm="Delete this project permanently?">Delete</button>
     </p>
   </li>
   {% endfor %}

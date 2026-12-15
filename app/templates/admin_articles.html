@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "partials/admin_nav.html" import admin_nav %}
 {% block content %}
-{{ admin_nav("articles") }}
-<div class="head-row"><h1>Articles</h1><a class="button" href="/admin/articles/new">New article</a></div>
+{{ admin_nav("articles", admin_url) }}
+<div class="head-row"><h1>Articles</h1><a class="button" href="{{ admin_url }}/articles/new">New article</a></div>
 <p class="muted small">A published article gets its own page, shows in the Articles list and on the home page, and is added to the sitemap automatically.</p>
 {% if items %}
 <ul class="admin-list">
@@ -11,10 +11,10 @@
     <p><b>{{ a.title }}</b> <span class="status-chip {{ 'completed' if a.status == 'published' else '' }}">{{ a.status }}</span></p>
     <p class="muted small">/articles/{{ a.slug }} &middot; {{ a.read_min }} min read &middot; updated {{ a.modified }}</p>
     <p class="actions">
-      <a class="button small" href="/admin/articles/{{ a.id }}/edit">Edit</a>
-      <a class="button small ghost" href="/admin/preview/articles/{{ a.id }}" target="_blank" rel="noopener">Preview</a>
+      <a class="button small" href="{{ admin_url }}/articles/{{ a.id }}/edit">Edit</a>
+      <a class="button small ghost" href="{{ admin_url }}/preview/articles/{{ a.id }}" target="_blank" rel="noopener">Preview</a>
       {% if a.status == "published" %}<a class="button small ghost" href="/articles/{{ a.slug }}" target="_blank" rel="noopener">View live</a>{% endif %}
-      <button class="button small ghost" type="button" data-post="/admin/articles/{{ a.id }}/delete" data-confirm="Delete this article permanently?">Delete</button>
+      <button class="button small ghost" type="button" data-post="{{ admin_url }}/articles/{{ a.id }}/delete" data-confirm="Delete this article permanently?">Delete</button>
     </p>
   </li>
   {% endfor %}

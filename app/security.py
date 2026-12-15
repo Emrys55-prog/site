@@ -3,12 +3,26 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 
 from fastapi import HTTPException, Request
 
 from app.ratelimit import limiter
 
 NO_CSP_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+def _admin_path() -> str:
+    """The private admin address. Change it with ADMIN_PATH in .env (letters, numbers, - and _ only)."""
+    value = "/" + os.getenv("ADMIN_PATH", "/MOM").strip().strip("/")
+    return value if re.fullmatch(r"/[A-Za-z0-9_-]{2,40}", value) else "/MOM"
+
+
+ADMIN_PATH = _admin_path()
+
+
+def is_admin_path(path: str) -> bool:
+    return path == ADMIN_PATH or path.startswith(ADMIN_PATH + "/")
 
 
 def is_secure(request: Request) -> bool:
@@ -48,8 +62,10 @@ def apply_security_headers(request: Request, response) -> None:
         headers["Content-Security-Policy"] = make_csp(getattr(request.state, "csp_nonce", ""), secure)
     if secure:
         headers["Strict-Transport-Security"] = "max-age=31536000"
-    if path.startswith(("/api/", "/admin")):
+    if path.startswith("/api/") or is_admin_path(path):
         headers["Cache-Control"] = "no-store"
+    if is_admin_path(path):
+        headers["X-Robots-Tag"] = "noindex, nofollow"
 
 
 def verify_signature(secret: str, body: bytes, header: str) -> bool:

@@ -154,13 +154,14 @@ def test_sitemap_has_real_pages_only():
     xml = client.get("/sitemap.xml").text
     for path in ["/", "/crawpay", "/projects", "/privacy"]:
         assert f"<loc>https://techyamacraw.co.ke{path}</loc>" in xml if path != "/" else "<loc>https://techyamacraw.co.ke/</loc>" in xml
-    for hidden in ["/services", "/about", "/articles", "/reviews", "/admin"]:
+    for hidden in ["/services", "/about", "/articles", "/reviews", "/MOM"]:
         assert f"techyamacraw.co.ke{hidden}<" not in xml
 
 
-def test_robots_hides_admin_and_api_and_lists_sitemap():
+def test_robots_hides_api_lists_sitemap_and_never_names_the_admin():
     text = client.get("/robots.txt").text
-    assert "Disallow: /admin" in text and "Disallow: /api/" in text and "Sitemap:" in text
+    assert "Disallow: /api/" in text and "Sitemap:" in text
+    assert "MOM" not in text and "admin" not in text.lower()      # robots.txt must not advertise the private address
 
 
 def test_security_txt():
@@ -511,14 +512,14 @@ def test_rating_only_reviews_count_in_the_average_but_have_no_card():
 
 # ---------- admin ----------
 def test_admin_does_not_exist_without_a_password():
-    assert client.get("/admin", headers=basic()).status_code == 404
+    assert client.get("/MOM", headers=basic()).status_code == 404
 
 
 def test_admin_requires_login(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    assert client.get("/admin").status_code == 401
-    assert client.get("/admin", headers=basic(password="wrong")).status_code == 401
-    r = client.get("/admin", headers=basic())
+    assert client.get("/MOM").status_code == 401
+    assert client.get("/MOM", headers=basic(password="wrong")).status_code == 401
+    r = client.get("/MOM", headers=basic())
     assert r.status_code == 200 and 'name="robots" content="noindex"' in r.text
     assert r.headers["cache-control"] == "no-store"
 
@@ -527,27 +528,27 @@ def test_admin_shows_pending_reviews_and_messages(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     make_review(make_payment(), status="pending", text="Please approve me")
     client.post("/api/contact", json=GOOD_CONTACT)
-    text = client.get("/admin", headers=basic()).text
+    text = client.get("/MOM", headers=basic()).text
     assert "Please approve me" in text and "jane@example.com" in text and "I need STK Push" in text
 
 
 def test_admin_approve_and_reject_need_login_and_the_custom_header(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     make_review(make_payment(), status="pending")
-    assert client.post("/admin/reviews/1/approve").status_code == 401
-    assert client.post("/admin/reviews/1/approve", headers=basic()).status_code == 403          # no X-Admin-Action
+    assert client.post("/MOM/reviews/1/approve").status_code == 401
+    assert client.post("/MOM/reviews/1/approve", headers=basic()).status_code == 403          # no X-Admin-Action
     ok = {**basic(), "x-admin-action": "1"}
-    assert client.post("/admin/reviews/1/bogus", headers=ok).status_code == 404
-    assert client.post("/admin/reviews/99/approve", headers=ok).status_code == 404
-    assert client.post("/admin/reviews/1/approve", headers=ok).json()["status"] == "approved"
-    assert client.post("/admin/reviews/1/reject", headers=ok).json()["status"] == "rejected"
+    assert client.post("/MOM/reviews/1/bogus", headers=ok).status_code == 404
+    assert client.post("/MOM/reviews/99/approve", headers=ok).status_code == 404
+    assert client.post("/MOM/reviews/1/approve", headers=ok).json()["status"] == "approved"
+    assert client.post("/MOM/reviews/1/reject", headers=ok).json()["status"] == "rejected"
 
 
 def test_admin_locks_out_after_repeated_wrong_passwords(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    codes = [client.get("/admin", headers=basic(password="nope")).status_code for _ in range(11)]
+    codes = [client.get("/MOM", headers=basic(password="nope")).status_code for _ in range(11)]
     assert codes[:10] == [401] * 10 and codes[10] == 429
-    assert client.get("/admin", headers=basic()).status_code == 429       # even the right password waits
+    assert client.get("/MOM", headers=basic()).status_code == 429       # even the right password waits
 
 
 # ---------- payment reason ----------
@@ -662,25 +663,25 @@ ADMIN_OK = lambda: {**basic(), "x-admin-action": "1"}
 
 def test_admin_login_is_checked_before_the_request_body(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    assert client.post("/admin/reviews", json={"bad": "body"}).status_code == 401
-    assert client.post("/admin/reviews", json={"bad": "body"}, headers=basic()).status_code == 403
+    assert client.post("/MOM/reviews", json={"bad": "body"}).status_code == 401
+    assert client.post("/MOM/reviews", json={"bad": "body"}, headers=basic()).status_code == 403
 
 
 def test_admin_can_delete_a_message(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     client.post("/api/contact", json=GOOD_CONTACT)
-    assert client.post("/admin/messages/1/delete").status_code == 401
-    assert client.post("/admin/messages/1/delete", headers=basic()).status_code == 403
-    assert client.post("/admin/messages/99/delete", headers=ADMIN_OK()).status_code == 404
-    assert client.post("/admin/messages/1/delete", headers=ADMIN_OK()).json() == {"ok": True}
+    assert client.post("/MOM/messages/1/delete").status_code == 401
+    assert client.post("/MOM/messages/1/delete", headers=basic()).status_code == 403
+    assert client.post("/MOM/messages/99/delete", headers=ADMIN_OK()).status_code == 404
+    assert client.post("/MOM/messages/1/delete", headers=ADMIN_OK()).json() == {"ok": True}
     with db.session() as s:
         assert s.scalar(select(ContactMessage)) is None
-    assert "jane@example.com" not in client.get("/admin", headers=basic()).text
+    assert "jane@example.com" not in client.get("/MOM", headers=basic()).text
 
 
 def test_admin_can_add_a_review_by_hand_and_it_is_not_marked_verified(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    r = client.post("/admin/reviews", json={"name": "Jane W.", "rating": 5, "text": "Built my shop payments."}, headers=ADMIN_OK())
+    r = client.post("/MOM/reviews", json={"name": "Jane W.", "rating": 5, "text": "Built my shop payments."}, headers=ADMIN_OK())
     assert r.status_code == 200
     home = client.get("/").text
     assert "Built my shop payments." in home and "Jane W." in home
@@ -690,10 +691,10 @@ def test_admin_can_add_a_review_by_hand_and_it_is_not_marked_verified(monkeypatc
 
 def test_manual_reviews_are_validated_and_do_not_count_as_payments(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    assert client.post("/admin/reviews", json={"rating": 9, "text": "ok fine"}, headers=ADMIN_OK()).status_code == 422
-    assert client.post("/admin/reviews", json={"rating": 5, "text": ""}, headers=ADMIN_OK()).status_code == 422
-    client.post("/admin/reviews", json={"rating": 5, "text": "Great work"}, headers=ADMIN_OK())
-    page = client.get("/admin", headers=basic()).text
+    assert client.post("/MOM/reviews", json={"rating": 9, "text": "ok fine"}, headers=ADMIN_OK()).status_code == 422
+    assert client.post("/MOM/reviews", json={"rating": 5, "text": ""}, headers=ADMIN_OK()).status_code == 422
+    client.post("/MOM/reviews", json={"rating": 5, "text": "Great work"}, headers=ADMIN_OK())
+    page = client.get("/MOM", headers=basic()).text
     assert "0 payments (0 completed)" in page and "1 published reviews" in page and "added by hand" in page
 
 
@@ -703,7 +704,7 @@ def test_admin_lists_payments_with_reason_and_status(monkeypatch):
         s.add(Payment(public_id="a" * 32, phone_masked="2547****678", amount=12500, status="completed", reason="INV-1042", receipt="SGL9"))
         s.add(Payment(public_id="b" * 32, phone_masked="2547****111", amount=300, status="failed"))
         s.commit()
-    page = client.get("/admin", headers=basic()).text
+    page = client.get("/MOM", headers=basic()).text
     for text in ["INV-1042", "KES 12,500", "SGL9", "2547****678", "status-chip completed", "status-chip failed"]:
         assert text in page
 
@@ -712,7 +713,7 @@ def test_admin_can_unpublish_a_review(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     make_review(make_payment(), text="Visible now")
     assert "Visible now" in client.get("/").text
-    assert client.post("/admin/reviews/1/reject", headers=ADMIN_OK()).json()["status"] == "rejected"
+    assert client.post("/MOM/reviews/1/reject", headers=ADMIN_OK()).json()["status"] == "rejected"
     assert "Visible now" not in client.get("/").text
 
 
@@ -736,7 +737,7 @@ def test_an_old_database_gets_the_new_columns(tmp_path):
 
 def test_review_popup_is_switched_off_on_the_admin_page(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
-    assert "data-no-review" in client.get("/admin", headers=basic()).text
+    assert "data-no-review" in client.get("/MOM", headers=basic()).text
     assert "data-no-review" not in client.get("/").text
 
 
@@ -878,10 +879,10 @@ def test_faq_answers_cannot_inject_html():
 
 
 # ---------- admin: protection ----------
-CMS_POSTS = ["/admin/articles", "/admin/articles/1", "/admin/articles/1/delete", "/admin/projects", "/admin/projects/1",
-             "/admin/projects/1/delete", "/admin/faqs", "/admin/faqs/1", "/admin/faqs/1/delete", "/admin/faqs/1/move/up"]
-CMS_GETS = ["/admin/articles", "/admin/articles/new", "/admin/articles/1/edit", "/admin/projects", "/admin/projects/new",
-            "/admin/projects/1/edit", "/admin/faqs", "/admin/preview/articles/1", "/admin/preview/projects/1"]
+CMS_POSTS = ["/MOM/articles", "/MOM/articles/1", "/MOM/articles/1/delete", "/MOM/projects", "/MOM/projects/1",
+             "/MOM/projects/1/delete", "/MOM/faqs", "/MOM/faqs/1", "/MOM/faqs/1/delete", "/MOM/faqs/1/move/up"]
+CMS_GETS = ["/MOM/articles", "/MOM/articles/new", "/MOM/articles/1/edit", "/MOM/projects", "/MOM/projects/new",
+            "/MOM/projects/1/edit", "/MOM/faqs", "/MOM/preview/articles/1", "/MOM/preview/projects/1"]
 
 
 @pytest.mark.parametrize("path", CMS_GETS)
@@ -911,48 +912,48 @@ GOOD_ARTICLE = {"title": "Why Callbacks Fail", "description": "A short guide to 
 
 
 def test_create_article_makes_a_draft_and_sends_you_to_the_editor(admin):
-    r = client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
-    assert r.status_code == 200 and r.json()["slug"] == "why-callbacks-fail" and r.json()["redirect"] == "/admin/articles/1/edit"
+    r = client.post("/MOM/articles", json=GOOD_ARTICLE, headers=admin)
+    assert r.status_code == 200 and r.json()["slug"] == "why-callbacks-fail" and r.json()["redirect"] == "/MOM/articles/1/edit"
     assert client.get("/articles/why-callbacks-fail").status_code == 404      # still a draft
-    page = client.get("/admin/articles/1/edit", headers=basic()).text
+    page = client.get("/MOM/articles/1/edit", headers=basic()).text
     assert "Why Callbacks Fail" in page and "The problem" in page
 
 
 def test_slugs_are_made_from_the_title_and_kept_unique(admin):
     for _ in range(2):
-        client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Ünïcode & Symbols!!"}, headers=admin)
+        client.post("/MOM/articles", json=GOOD_ARTICLE, headers=admin)
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "title": "Ünïcode & Symbols!!"}, headers=admin)
     with db.session() as s:
         from app.models import Article
         assert [a.slug for a in s.scalars(select(Article).order_by(Article.id))] == ["why-callbacks-fail", "why-callbacks-fail-2", "unicode-symbols"]
 
 
 def test_article_validation(admin):
-    assert client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Hi"}, headers=admin).status_code == 422
-    r = client.post("/admin/articles", json={**GOOD_ARTICLE, "slug": "Bad Slug!"}, headers=admin)
+    assert client.post("/MOM/articles", json={**GOOD_ARTICLE, "title": "Hi"}, headers=admin).status_code == 422
+    r = client.post("/MOM/articles", json={**GOOD_ARTICLE, "slug": "Bad Slug!"}, headers=admin)
     assert r.status_code == 422 and "slug" in r.json()["errors"]
 
 
 def test_publishing_needs_a_real_description_and_content(admin):
-    r = client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published", "description": "short", "body": "tiny"}, headers=admin)
+    r = client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published", "description": "short", "body": "tiny"}, headers=admin)
     assert r.status_code == 422 and set(r.json()["errors"]) == {"description", "body"}
-    assert client.post("/admin/articles", json={**GOOD_ARTICLE, "description": "short", "body": "tiny"}, headers=admin).status_code == 200   # a draft may be rough
+    assert client.post("/MOM/articles", json={**GOOD_ARTICLE, "description": "short", "body": "tiny"}, headers=admin).status_code == 200   # a draft may be rough
 
 
 def test_publishing_makes_it_appear_automatically_and_unpublishing_removes_it(admin):
-    client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
-    assert client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published"}, headers=admin).status_code == 200
+    client.post("/MOM/articles", json=GOOD_ARTICLE, headers=admin)
+    assert client.post("/MOM/articles/1", json={**GOOD_ARTICLE, "status": "published"}, headers=admin).status_code == 200
     page = client.get("/articles/why-callbacks-fail")
     assert page.status_code == 200 and "The problem" in page.text
     assert "Why Callbacks Fail" in client.get("/").text and "/articles/why-callbacks-fail" in client.get("/sitemap.xml").text
-    client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "draft"}, headers=admin)
+    client.post("/MOM/articles/1", json={**GOOD_ARTICLE, "status": "draft"}, headers=admin)
     assert client.get("/articles/why-callbacks-fail").status_code == 404
     assert "why-callbacks-fail" not in client.get("/sitemap.xml").text
 
 
 def test_a_published_address_never_changes(admin):
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
-    r = client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published", "title": "A New Title", "slug": "something-else"}, headers=admin)
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    r = client.post("/MOM/articles/1", json={**GOOD_ARTICLE, "status": "published", "title": "A New Title", "slug": "something-else"}, headers=admin)
     assert r.json()["slug"] == "why-callbacks-fail"
     page = client.get("/articles/why-callbacks-fail").text
     assert "A New Title" in page
@@ -960,32 +961,32 @@ def test_a_published_address_never_changes(admin):
 
 
 def test_edit_changes_the_content_and_the_page_follows(admin):
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
-    client.post("/admin/articles/1", json={**GOOD_ARTICLE, "status": "published", "body": "## Brand new section\n\n" + "Fresh words here. " * 10}, headers=admin)
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    client.post("/MOM/articles/1", json={**GOOD_ARTICLE, "status": "published", "body": "## Brand new section\n\n" + "Fresh words here. " * 10}, headers=admin)
     assert "Brand new section" in client.get("/articles/why-callbacks-fail").text
 
 
 def test_preview_shows_a_draft_only_to_the_admin(admin):
-    client.post("/admin/articles", json=GOOD_ARTICLE, headers=admin)
-    page = client.get("/admin/preview/articles/1", headers=basic())
+    client.post("/MOM/articles", json=GOOD_ARTICLE, headers=admin)
+    page = client.get("/MOM/preview/articles/1", headers=basic())
     assert page.status_code == 200 and "Preview" in page.text and 'name="robots" content="noindex"' in page.text and "The problem" in page.text
-    assert client.get("/admin/preview/articles/1").status_code == 401
-    assert client.get("/admin/preview/articles/99", headers=basic()).status_code == 404
+    assert client.get("/MOM/preview/articles/1").status_code == 401
+    assert client.get("/MOM/preview/articles/99", headers=basic()).status_code == 404
 
 
 def test_delete_article(admin):
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
-    assert client.post("/admin/articles/1/delete", headers=admin).json() == {"ok": True}
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    assert client.post("/MOM/articles/1/delete", headers=admin).json() == {"ok": True}
     assert client.get("/articles/why-callbacks-fail").status_code == 404
-    assert client.post("/admin/articles/1/delete", headers=admin).status_code == 404
-    assert client.post("/admin/articles/99", json=GOOD_ARTICLE, headers=admin).status_code == 404
+    assert client.post("/MOM/articles/1/delete", headers=admin).status_code == 404
+    assert client.post("/MOM/articles/99", json=GOOD_ARTICLE, headers=admin).status_code == 404
 
 
 def test_article_list_page_shows_status_and_links(admin):
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
-    client.post("/admin/articles", json={**GOOD_ARTICLE, "title": "Second draft"}, headers=admin)
-    page = client.get("/admin/articles", headers=basic()).text
-    for text in ["Why Callbacks Fail", "Second draft", "View live", "/admin/preview/articles/2", "New article"]:
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published"}, headers=admin)
+    client.post("/MOM/articles", json={**GOOD_ARTICLE, "title": "Second draft"}, headers=admin)
+    page = client.get("/MOM/articles", headers=basic()).text
+    for text in ["Why Callbacks Fail", "Second draft", "View live", "/MOM/preview/articles/2", "New article"]:
         assert text in page
 
 
@@ -996,70 +997,252 @@ GOOD_PROJECT = {"name": "Shop Checkout", "tag": "E-commerce", "status_label": "C
 
 
 def test_create_and_publish_a_project_makes_a_tile_and_a_page(admin):
-    r = client.post("/admin/projects", json=GOOD_PROJECT, headers=admin)
-    assert r.json()["slug"] == "shop-checkout" and r.json()["redirect"] == "/admin/projects/1/edit"
+    r = client.post("/MOM/projects", json=GOOD_PROJECT, headers=admin)
+    assert r.json()["slug"] == "shop-checkout" and r.json()["redirect"] == "/MOM/projects/1/edit"
     assert client.get("/projects/shop-checkout").status_code == 404
-    client.post("/admin/projects/1", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    client.post("/MOM/projects/1", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
     assert client.get("/projects/shop-checkout").status_code == 200
     assert "Shop Checkout" in client.get("/projects").text and "Shop Checkout" in client.get("/").text
     assert "/projects/shop-checkout" in client.get("/sitemap.xml").text
 
 
 def test_project_validation(admin):
-    assert client.post("/admin/projects", json={**GOOD_PROJECT, "icon": "rocket"}, headers=admin).status_code == 422
-    r = client.post("/admin/projects", json={**GOOD_PROJECT, "link_url": "javascript:alert(1)"}, headers=admin)
+    assert client.post("/MOM/projects", json={**GOOD_PROJECT, "icon": "rocket"}, headers=admin).status_code == 422
+    r = client.post("/MOM/projects", json={**GOOD_PROJECT, "link_url": "javascript:alert(1)"}, headers=admin)
     assert r.status_code == 422 and "link_url" in r.json()["errors"]
-    r = client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published", "summary": "short", "body": "tiny"}, headers=admin)
+    r = client.post("/MOM/projects", json={**GOOD_PROJECT, "status": "published", "summary": "short", "body": "tiny"}, headers=admin)
     assert r.status_code == 422 and set(r.json()["errors"]) == {"summary", "body"}
 
 
 def test_project_slug_is_locked_once_published_and_preview_works(admin):
-    client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
-    r = client.post("/admin/projects/1", json={**GOOD_PROJECT, "status": "published", "name": "Renamed", "slug": "other"}, headers=admin)
+    client.post("/MOM/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    r = client.post("/MOM/projects/1", json={**GOOD_PROJECT, "status": "published", "name": "Renamed", "slug": "other"}, headers=admin)
     assert r.json()["slug"] == "shop-checkout"
-    client.post("/admin/projects", json={**GOOD_PROJECT, "name": "Draft Project"}, headers=admin)
-    assert "Preview" in client.get("/admin/preview/projects/2", headers=basic()).text
+    client.post("/MOM/projects", json={**GOOD_PROJECT, "name": "Draft Project"}, headers=admin)
+    assert "Preview" in client.get("/MOM/preview/projects/2", headers=basic()).text
 
 
 def test_delete_project_and_list_page(admin):
-    client.post("/admin/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
-    page = client.get("/admin/projects", headers=basic()).text
-    assert "Shop Checkout" in page and "/admin/projects/1/edit" in page
-    assert client.post("/admin/projects/1/delete", headers=admin).json() == {"ok": True}
+    client.post("/MOM/projects", json={**GOOD_PROJECT, "status": "published"}, headers=admin)
+    page = client.get("/MOM/projects", headers=basic()).text
+    assert "Shop Checkout" in page and "/MOM/projects/1/edit" in page
+    assert client.post("/MOM/projects/1/delete", headers=admin).json() == {"ok": True}
     assert client.get("/projects/shop-checkout").status_code == 404
-    assert client.get("/admin/projects/1/edit", headers=basic()).status_code == 404
+    assert client.get("/MOM/projects/1/edit", headers=basic()).status_code == 404
 
 
 # ---------- admin: FAQs ----------
 def test_add_edit_and_delete_a_faq(admin):
-    assert client.post("/admin/faqs", json={"question": "Do you work remotely?", "answer": "Yes, from Nairobi."}, headers=admin).json()["ok"]
+    assert client.post("/MOM/faqs", json={"question": "Do you work remotely?", "answer": "Yes, from Nairobi."}, headers=admin).json()["ok"]
     assert "Do you work remotely?" in client.get("/").text
-    assert client.post("/admin/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": True}, headers=admin).json()["ok"]
+    assert client.post("/MOM/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": True}, headers=admin).json()["ok"]
     assert "Changed question?" in client.get("/").text
-    client.post("/admin/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": False}, headers=admin)
+    client.post("/MOM/faqs/1", json={"question": "Changed question?", "answer": "Changed answer.", "published": False}, headers=admin)
     assert "Changed question?" not in client.get("/").text                      # hidden, but still in the admin
-    assert "Changed question?" in client.get("/admin/faqs", headers=basic()).text
-    assert client.post("/admin/faqs/1/delete", headers=admin).json() == {"ok": True}
-    assert client.post("/admin/faqs/1/delete", headers=admin).status_code == 404
+    assert "Changed question?" in client.get("/MOM/faqs", headers=basic()).text
+    assert client.post("/MOM/faqs/1/delete", headers=admin).json() == {"ok": True}
+    assert client.post("/MOM/faqs/1/delete", headers=admin).status_code == 404
 
 
 def test_faq_validation(admin):
-    r = client.post("/admin/faqs", json={"question": "Hi", "answer": "x"}, headers=admin)
+    r = client.post("/MOM/faqs", json={"question": "Hi", "answer": "x"}, headers=admin)
     assert r.status_code == 422 and set(r.json()["errors"]) == {"question", "answer"}
 
 
 def test_faq_order_can_be_changed(admin):
     for q in ["Alpha question?", "Bravo question?", "Charlie question?"]:
-        client.post("/admin/faqs", json={"question": q, "answer": "An answer."}, headers=admin)
-    client.post("/admin/faqs/3/move/up", headers=admin)          # Charlie above Bravo
+        client.post("/MOM/faqs", json={"question": q, "answer": "An answer."}, headers=admin)
+    client.post("/MOM/faqs/3/move/up", headers=admin)          # Charlie above Bravo
     home = client.get("/").text
     assert home.index("Alpha question?") < home.index("Charlie question?") < home.index("Bravo question?")
-    client.post("/admin/faqs/1/move/down", headers=admin)        # Alpha below Charlie
+    client.post("/MOM/faqs/1/move/down", headers=admin)        # Alpha below Charlie
     home = client.get("/").text
     assert home.index("Charlie question?") < home.index("Alpha question?")
-    assert client.post("/admin/faqs/1/move/sideways", headers=admin).status_code == 404
-    assert client.post("/admin/faqs/99/move/up", headers=admin).status_code == 404
-    client.post("/admin/faqs/2/move/up", headers=admin)          # already near the top: nothing breaks
+    assert client.post("/MOM/faqs/1/move/sideways", headers=admin).status_code == 404
+    assert client.post("/MOM/faqs/99/move/up", headers=admin).status_code == 404
+    client.post("/MOM/faqs/2/move/up", headers=admin)          # already near the top: nothing breaks
     from app.models import Faq
     with db.session() as s:
         assert sorted(f.position for f in s.scalars(select(Faq))) == [1, 2, 3]
+
+
+# ---------- local testing switch ----------
+def test_fake_gateway_switch_lets_a_payment_start_without_a_real_gateway(monkeypatch):
+    assert client.post("/api/pay", json=GOOD_PAY).status_code == 503          # off by default
+    limiter.clear()
+    monkeypatch.setenv("PAYMENTS_FAKE", "1")
+    r = client.post("/api/pay", json=GOOD_PAY)
+    assert r.status_code == 200 and r.json()["payment_id"]
+    with db.session() as s:
+        assert s.scalars(select(Payment).where(Payment.status == "pending")).first().gateway_ref.startswith("FAKE-")
+
+
+
+# ============================================================
+# Private admin address, editable content pages, placeholder guard
+# ============================================================
+def test_admin_lives_at_mom_and_the_old_address_is_gone(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    assert client.get("/MOM", headers=basic()).status_code == 200
+    for old in ["/admin", "/admin/articles", "/mom", "/Mom", "/MOM-x"]:
+        assert client.get(old, headers=basic()).status_code == 404       # case matters; nothing else answers
+
+
+def test_a_path_that_only_starts_with_the_admin_name_is_an_ordinary_404(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    r = client.get("/MOMENT")
+    assert r.status_code == 404 and "Page not found" in r.text and "WWW-Authenticate" not in r.headers
+
+
+def test_admin_pages_tell_search_engines_to_stay_away_and_are_never_cached(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    r = client.get("/MOM", headers=basic())
+    assert r.headers["x-robots-tag"] == "noindex, nofollow" and r.headers["cache-control"] == "no-store"
+    assert "x-robots-tag" not in client.get("/").headers
+
+
+def test_every_admin_link_and_button_uses_the_new_address(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    make_review(make_payment(), status="pending")
+    client.post("/api/contact", json=GOOD_CONTACT)
+    make_article("a-post")
+    for path in ["/MOM", "/MOM/articles", "/MOM/projects", "/MOM/pages", "/MOM/faqs", "/MOM/articles/new", "/MOM/pages/about/edit"]:
+        text = client.get(path, headers=basic()).text
+        assert '"/admin' not in text and "'/admin" not in text, path
+        assert 'href="/MOM/articles"' in text, path
+
+
+def test_public_pages_never_mention_the_admin_address():
+    for path in ["/", "/about", "/articles", "/projects", "/privacy", "/robots.txt", "/sitemap.xml"]:
+        assert "/MOM" not in client.get(path).text and "/admin" not in client.get(path).text
+
+
+# ---------- FAQ text format ----------
+def test_faq_text_round_trips_and_reports_mistakes():
+    items, error = cms.parse_faq("Q: How long?\nA: A week.\nStill the answer.\n\nQ: Cost?\nA: From KES 500.")
+    assert error is None and items == [("How long?", "A week.\nStill the answer."), ("Cost?", "From KES 500.")]
+    assert cms.parse_faq(cms.faq_to_text(items))[0] == items
+    assert cms.parse_faq("")[0] == [] and cms.parse_faq("")[1] is None
+    assert cms.parse_faq("A: no question")[1] and cms.parse_faq("Q: only a question")[1]
+    assert cms.parse_faq("just text")[1]
+
+
+# ---------- content pages: starter text, editing, publishing ----------
+ALL_CONTENT = ["/services", "/services/mpesa-integration", "/services/backend-development", "/services/hosting",
+               "/case-studies/daraja-platform", "/about"]
+GOOD_PAGE = {"title": "About Emmanuel Juma Odero | Techyamacraw", "description": "Emmanuel Juma Odero builds M-Pesa integrations and backend systems in Nairobi.",
+             "h1": "About Emmanuel", "lead": "A software engineer in Nairobi.", "status": "draft",
+             "body": "## Who I am\n\nI build M-Pesa integrations and the backend systems behind them for businesses in Kenya. " * 2,
+             "faq": "Q: Do you work remotely?\nA: Yes, from Nairobi."}
+
+
+@pytest.mark.parametrize("path", ALL_CONTENT)
+def test_content_pages_still_show_their_starter_text_as_drafts(path):
+    text = client.get(path).text
+    assert "draft-banner" in text and 'name="robots" content="noindex"' in text
+
+
+def test_pages_list_and_edit_screens(admin):
+    page = client.get("/MOM/pages", headers=basic()).text
+    for h in ["About Emmanuel Juma Odero", "Services", "/services/hosting", "/case-studies/daraja-platform"]:
+        assert h in page
+    edit = client.get("/MOM/pages/services--mpesa-integration/edit", headers=basic()).text
+    assert "[Placeholder" in edit and "Page address (fixed): /services/mpesa-integration" in edit
+    assert client.get("/MOM/pages/nope/edit", headers=basic()).status_code == 404
+    assert client.get("/MOM/preview/pages/nope", headers=basic()).status_code == 404
+
+
+def test_saving_a_draft_page_changes_the_text_but_keeps_it_hidden(admin):
+    assert client.post("/MOM/pages/about", json=GOOD_PAGE, headers=admin).json()["ok"] is True
+    page = client.get("/about").text
+    assert "About Emmanuel" in page and "Do you work remotely?" in page and "draft-banner" in page
+    assert 'name="robots" content="noindex"' in page
+    assert "/about" not in client.get("/sitemap.xml").text.replace("/about-", "")
+
+
+def test_publishing_a_page_makes_it_indexable_and_adds_it_to_the_sitemap(admin):
+    r = client.post("/MOM/pages/about", json={**GOOD_PAGE, "status": "published"}, headers=admin)
+    assert r.status_code == 200
+    page = client.get("/about").text
+    assert "draft-banner" not in page and 'name="robots"' not in page and '"@type":"BreadcrumbList"' in page.replace(" ", "")
+    assert "<h2>Who I am</h2>" in page and "<summary>Do you work remotely?</summary>" in page
+    assert "<loc>https://techyamacraw.co.ke/about</loc>" in client.get("/sitemap.xml").text
+    client.post("/MOM/pages/about", json={**GOOD_PAGE, "status": "draft"}, headers=admin)         # unpublish
+    assert "<loc>https://techyamacraw.co.ke/about</loc>" not in client.get("/sitemap.xml").text
+
+
+def test_page_titles_and_descriptions_come_from_the_editor(admin):
+    client.post("/MOM/pages/about", json={**GOOD_PAGE, "title": "My Own Title Here"}, headers=admin)
+    text = client.get("/about").text
+    assert "<title>My Own Title Here</title>" in text and 'content="My Own Title Here"' in text
+
+
+def test_services_overview_can_go_live_without_body_text_but_other_pages_cannot(admin):
+    base = {**GOOD_PAGE, "body": "", "faq": "", "status": "published"}
+    assert client.post("/MOM/pages/services", json=base, headers=admin).status_code == 200      # its cards carry the content
+    assert 'href="/services/hosting"' in client.get("/services").text
+    r = client.post("/MOM/pages/about", json=base, headers=admin)
+    assert r.status_code == 422 and "body" in r.json()["errors"]
+
+
+def test_pages_cannot_be_published_with_placeholder_notes(admin):
+    for field in ["title", "description", "h1", "lead", "body", "faq"]:
+        bad = {**GOOD_PAGE, "status": "published", field: GOOD_PAGE[field] + " [Placeholder: write this later]"}
+        if field == "faq":
+            bad["faq"] = "Q: Why?\nA: [Placeholder: answer]"
+        r = client.post("/MOM/pages/about", json=bad, headers=admin)
+        assert r.status_code == 422 and field in r.json()["errors"], field
+    assert client.post("/MOM/pages/about", json={**GOOD_PAGE, "body": GOOD_PAGE["body"] + "[Placeholder: x]"}, headers=admin).status_code == 200  # a draft may keep notes
+
+
+def test_the_starter_pages_cannot_go_live_until_their_placeholders_are_replaced(admin):
+    starter = cms.page_fields("/services/mpesa-integration")
+    r = client.post("/MOM/pages/services--mpesa-integration", json={**starter, "status": "published"}, headers=admin)
+    assert r.status_code == 422 and "[Placeholder" in str(r.json()["errors"])
+
+
+def test_page_validation_and_faq_mistakes(admin):
+    r = client.post("/MOM/pages/about", json={**GOOD_PAGE, "title": "Hi", "h1": "x"}, headers=admin)
+    assert r.status_code == 422 and {"title", "h1"} <= set(r.json()["errors"])
+    r = client.post("/MOM/pages/about", json={**GOOD_PAGE, "faq": "Q: A question with no answer"}, headers=admin)
+    assert r.status_code == 422 and "faq" in r.json()["errors"]
+    short = {**GOOD_PAGE, "status": "published", "description": "too short"}
+    assert "description" in client.post("/MOM/pages/about", json=short, headers=admin).json()["errors"]
+
+
+def test_page_changes_need_login_and_the_custom_header(monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    assert client.post("/MOM/pages/about", json=GOOD_PAGE).status_code == 401
+    assert client.post("/MOM/pages/about", json=GOOD_PAGE, headers=basic()).status_code == 403
+    assert client.get("/MOM/preview/pages/about").status_code == 401
+
+
+def test_page_preview_shows_a_draft_to_the_admin_only(admin):
+    client.post("/MOM/pages/about", json=GOOD_PAGE, headers=admin)
+    page = client.get("/MOM/preview/pages/about", headers=basic()).text
+    assert "Preview" in page and 'name="robots" content="noindex"' in page and "Who I am" in page
+
+
+def test_page_text_cannot_inject_html(admin):
+    client.post("/MOM/pages/about", json={**GOOD_PAGE, "body": "<script>alert(1)</script> [x](javascript:alert(1))"}, headers=admin)
+    page = client.get("/about").text
+    assert "<script>alert(1)</script>" not in page and "javascript:" not in page
+
+
+# ---------- placeholder guard for articles and projects ----------
+def test_articles_and_projects_with_placeholder_notes_cannot_go_live(admin):
+    r = client.post("/MOM/articles", json={**GOOD_ARTICLE, "status": "published", "body": GOOD_ARTICLE["body"] + "\n\n[Placeholder: finish me]"}, headers=admin)
+    assert r.status_code == 422 and "Placeholder" in r.json()["errors"]["body"]
+    r = client.post("/MOM/projects", json={**GOOD_PROJECT, "status": "published", "summary": "[Placeholder: summary goes here]"}, headers=admin)
+    assert r.status_code == 422 and "summary" in r.json()["errors"]
+    assert client.post("/MOM/articles", json={**GOOD_ARTICLE, "body": "[Placeholder: later]"}, headers=admin).status_code == 200   # drafts may
+
+
+def test_the_starter_articles_stay_drafts_until_their_placeholders_are_gone(admin):
+    cms.seed_defaults()
+    from app.models import Article
+    with db.session() as s:
+        starter = s.scalars(select(Article)).first()
+        data = {"title": starter.title, "slug": starter.slug, "description": starter.description, "body": starter.body}
+    r = client.post(f"/MOM/articles/{starter.id}", json={**data, "status": "published"}, headers=admin)
+    assert r.status_code == 422 and "Placeholder" in r.json()["errors"]["body"]

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "partials/admin_nav.html" import admin_nav %}
+{% block content %}
+{{ admin_nav("pages", admin_url) }}
+<div class="head-row"><h1>Pages</h1></div>
+<p class="muted small">The text of your service pages, the Daraja case study and About. A page goes live, and joins the sitemap, when you set it to Published. Its address and layout stay fixed.</p>
+<ul class="admin-list">
+  {% for p in items %}
+  <li class="panel">
+    <p><b>{{ p.h1 }}</b> <span class="status-chip {{ 'completed' if p.status == 'published' else '' }}">{{ p.status }}</span></p>
+    <p class="muted small">{{ p.path }}</p>
+    <p class="actions">
+      <a class="button small" href="{{ admin_url }}/pages/{{ p.key }}/edit">Edit</a>
+      <a class="button small ghost" href="{{ admin_url }}/preview/pages/{{ p.key }}" target="_blank" rel="noopener">Preview</a>
+      {% if p.status == "published" %}<a class="button small ghost" href="{{ p.path }}" target="_blank" rel="noopener">View live</a>{% endif %}
+    </p>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

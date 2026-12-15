@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "partials/admin_nav.html" import admin_nav %}
 {% block content %}
-{{ admin_nav("articles") }}
+{{ admin_nav("articles", admin_url) }}
 <section class="page-head"><p class="label">[ {{ "EDIT" if item else "NEW" }} ARTICLE ]</p><h1>{{ item.title if item else "New article" }}</h1></section>
-<form class="panel form admin-form cms-form" data-endpoint="{{ ('/admin/articles/' ~ item.id) if item else '/admin/articles' }}" novalidate>
+<form class="panel form admin-form cms-form" data-endpoint="{{ (admin_url ~ '/articles/' ~ item.id) if item else (admin_url ~ '/articles') }}" novalidate>
   <label for="f-title">Title</label>
   <input id="f-title" name="title" type="text" maxlength="200" value="{{ item.title if item else '' }}" required>
   <small class="err" data-for="title"></small>
@@ -37,8 +37,8 @@
 
   <p class="actions">
     <button class="button" type="submit">Save</button>
-    {% if item %}<a class="button ghost" href="/admin/preview/articles/{{ item.id }}" target="_blank" rel="noopener">Preview</a>{% endif %}
-    <a class="button ghost" href="/admin/articles">Back</a>
+    {% if item %}<a class="button ghost" href="{{ admin_url }}/preview/articles/{{ item.id }}" target="_blank" rel="noopener">Preview</a>{% endif %}
+    <a class="button ghost" href="{{ admin_url }}/articles">Back</a>
   </p>
   <p class="form-status" role="status" aria-live="polite"></p>
 </form>

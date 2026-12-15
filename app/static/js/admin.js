@@ -24,7 +24,7 @@
     manual.addEventListener("submit", function (event) {
       event.preventDefault();
       var status = manual.querySelector(".form-status");
-      fetch("/admin/reviews", {
+      fetch(manual.getAttribute("data-url"), {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Admin-Action": "1" },
         body: JSON.stringify({ name: manual.elements.name.value.trim(), rating: Number(manual.elements.rating.value), text: manual.elements.text.value.trim() })

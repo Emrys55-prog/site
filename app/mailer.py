@@ -63,4 +63,3 @@ def send_alert_email(subject: str, body: str) -> None:
     msg["To"] = to
     msg.set_content(body)
     _deliver(msg)
-

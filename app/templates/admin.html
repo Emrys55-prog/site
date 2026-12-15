@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "partials/admin_nav.html" import admin_nav %}
 {% block content %}
-{{ admin_nav("overview") }}
+{{ admin_nav("overview", admin_url) }}
 <section class="page-head"><p class="label">[ ADMIN ]</p><h1>Admin</h1>
   <p class="muted">{{ counts.payments }} payments ({{ counts.completed }} completed) &middot; {{ counts.approved }} published reviews &middot; {{ counts.messages }} messages</p></section>
 
 <section class="block"><h2 class="section-title">Add a review by hand</h2>
   <p class="muted small">For a client who did not pay through this site. Only add real testimonials, with the client's permission. It is published at once and is <b>not</b> marked as a verified payment.</p>
-  <form class="panel form admin-form" id="manual-review-form" novalidate>
+  <form class="panel form admin-form" id="manual-review-form" data-url="{{ admin_url }}/reviews" novalidate>
     <label for="mr-name">Client name</label>
     <input id="mr-name" name="name" type="text" maxlength="60" placeholder="e.g. Jane W.">
     <label for="mr-rating">Rating</label>
@@ -28,8 +28,8 @@
       <p><b>{{ r.name or "(no name)" }}</b> &middot; <span class="muted small">KES {{ "{:,}".format(p.amount) }} &middot; {{ p.reason or "no reason given" }} &middot; {{ p.phone_masked }} &middot; receipt {{ p.receipt or "n/a" }}</span></p>
       <p>{{ r.text or "(rating only)" }}</p>
       <p class="actions">
-        <button class="button small" type="button" data-post="/admin/reviews/{{ r.id }}/approve">Approve</button>
-        <button class="button small ghost" type="button" data-post="/admin/reviews/{{ r.id }}/reject">Reject</button>
+        <button class="button small" type="button" data-post="{{ admin_url }}/reviews/{{ r.id }}/approve">Approve</button>
+        <button class="button small ghost" type="button" data-post="{{ admin_url }}/reviews/{{ r.id }}/reject">Reject</button>
       </p>
     </li>
     {% endfor %}
@@ -45,7 +45,7 @@
       <p class="stars">{{ "★" * r.rating }}{{ "☆" * (5 - r.rating) }} <b>{{ r.name or "Client" }}</b>
         <span class="muted small">&middot; {{ "added by hand" if p.source == "manual" else "verified payment" }}</span></p>
       <p>{{ r.text or "(rating only)" }}</p>
-      <p class="actions"><button class="button small ghost" type="button" data-post="/admin/reviews/{{ r.id }}/reject" data-confirm="Unpublish this review?">Unpublish</button></p>
+      <p class="actions"><button class="button small ghost" type="button" data-post="{{ admin_url }}/reviews/{{ r.id }}/reject" data-confirm="Unpublish this review?">Unpublish</button></p>
     </li>
     {% endfor %}
   </ul>
@@ -74,7 +74,7 @@
     <li class="panel">
       <p><b>{{ m.name }}</b> &middot; <a href="mailto:{{ m.email }}">{{ m.email }}</a> <span class="muted small">{{ m.created_at.strftime("%d %b %Y %H:%M") }}{% if not m.emailed %} &middot; not emailed (read here){% endif %}</span></p>
       <p class="pre">{{ m.message }}</p>
-      <p class="actions"><button class="button small ghost" type="button" data-post="/admin/messages/{{ m.id }}/delete" data-confirm="Delete this message permanently?">Delete</button></p>
+      <p class="actions"><button class="button small ghost" type="button" data-post="{{ admin_url }}/messages/{{ m.id }}/delete" data-confirm="Delete this message permanently?">Delete</button></p>
     </li>
     {% endfor %}
   </ul>

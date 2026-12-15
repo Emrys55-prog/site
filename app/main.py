@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import cms, db, markup
 from app.content import CONTENT_PAGES, SOCIAL_LINKS
 from app.mailer import MailNotConfigured, send_contact_email
-from app.models import Article, ContactMessage, Faq, Payment, Project, Review, utcnow
+from app.models import Article, ContactMessage, Faq, Payment, Project, Review, SitePage, utcnow
 from app.payments_client import (
     STATUS_MAP,
     PaymentsError,
@@ -34,7 +34,7 @@ from app.payments_client import (
 )
 from app.notify import alert
 from app.ratelimit import limiter
-from app.security import apply_security_headers, require_admin, verify_signature
+from app.security import ADMIN_PATH, apply_security_headers, is_admin_path, require_admin, verify_signature
 
 try:  # load settings from .env when running locally
     from dotenv import load_dotenv
@@ -44,6 +44,7 @@ except ImportError:
     pass
 
 logger = logging.getLogger("techyamacraw")
+ADMIN = ADMIN_PATH   # the private admin address (default /MOM, change with ADMIN_PATH in .env)
 
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
@@ -98,6 +99,7 @@ def base_context(request: Request) -> dict:
         "site_url": SITE_URL,
         "site_name": SITE_NAME,
         "social_links": ACTIVE_SOCIAL,
+        "admin_url": ADMIN,
         "og_image": f"{SITE_URL}/static/images/og-image.png",
         "year": datetime.now().year,
     }
@@ -136,9 +138,6 @@ PAGES = {
         "description": "What personal information Techyamacraw collects through its forms, why, how long it is kept, and your rights.",
     },
 }
-for _path, _c in CONTENT_PAGES.items():
-    PAGES[_path] = {"title": _c["title"], "description": _c["description"], "draft": _c["draft"]}
-
 BUILTIN_PROJECTS = [
     {"name": "CrawPay", "tag": "Payment gateway", "status": "Under development",
      "summary": "A multi-tenant M-Pesa gateway: STK Push, callbacks and merchant webhooks.",
@@ -318,11 +317,16 @@ def privacy(request: Request):
                   ld_blocks=[breadcrumb_ld([("Home", "/"), ("Privacy notice", "/privacy")])])
 
 
+def render_content_page(request: Request, path: str, preview: bool = False):
+    page = cms.get_page(path)
+    blocks = [] if (page["draft"] or preview) else [breadcrumb_ld(page["crumbs"])]
+    meta = {"title": page["title"], "description": page["description"], "draft": page["draft"]}
+    return render(request, "page.html", path, meta=meta, page=page, preview=preview, noindex=preview, ld_blocks=blocks)
+
+
 def _content_handler(path: str):
     def handler(request: Request):
-        page = CONTENT_PAGES[path]
-        blocks = [] if page["draft"] else [breadcrumb_ld(page["crumbs"])]
-        return render(request, "page.html", path, page=page, ld_blocks=blocks)
+        return render_content_page(request, path)
     return handler
 
 
@@ -413,7 +417,7 @@ class ReviewIn(BaseModel):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
-    if not request.url.path.startswith(("/api/", "/admin")):
+    if not (request.url.path.startswith("/api/") or is_admin_path(request.url.path)):
         return await request_validation_exception_handler(request, exc)
     errors = {}
     for e in exc.errors():
@@ -634,7 +638,7 @@ def admin_guard(request: Request) -> None:
 REAL_PAYMENT = or_(Payment.source.is_(None), Payment.source != "manual")   # not the placeholder rows for hand-added reviews
 
 
-@app.get("/admin", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_home(request: Request):
     with db.session() as s:
         pending = s.execute(
@@ -658,7 +662,7 @@ def admin_home(request: Request):
         })
 
 
-@app.post("/admin/reviews/{review_id}/{action}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/reviews/{review_id}/{action}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_review_action(review_id: int, action: str):
     if action not in ("approve", "reject"):
         raise HTTPException(status_code=404)
@@ -672,7 +676,7 @@ def admin_review_action(review_id: int, action: str):
     return {"ok": True, "status": r.status}
 
 
-@app.post("/admin/reviews", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/reviews", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_add_review(payload: AdminReviewIn):
     """A review from a client who did not pay through the site. Published at once, and not marked as a verified payment."""
     with db.session() as s:
@@ -686,7 +690,7 @@ def admin_add_review(payload: AdminReviewIn):
     return {"ok": True}
 
 
-@app.post("/admin/messages/{message_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/messages/{message_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_delete_message(message_id: int):
     with db.session() as s:
         m = s.get(ContactMessage, message_id)
@@ -724,7 +728,11 @@ class FaqIn(BaseModel):
     published: bool = True
 
 
+PLACEHOLDER_MSG = 'Replace every "[Placeholder: ...]" note with your own text before publishing.'
+
 FRIENDLY.update({
+    "h1": "Please write the main heading (3 to 200 characters).", "lead": "Keep the intro under 400 characters.",
+    "faq": "Write each question as a line starting Q: and its answer as a line starting A:",
     "title": "Please give it a title (3 to 200 characters).", "slug": "Use lowercase letters, numbers and hyphens only.",
     "body": "That is too long (50,000 characters at most).", "question": "Please write the question (5 to 300 characters).",
     "answer": "Please write the answer (5 to 3000 characters).", "link_url": "Start the link with https://",
@@ -753,19 +761,19 @@ def _saved(item_id, created: bool, base_url: str, slug: str):
     return out
 
 
-@app.get("/admin/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_articles(request: Request):
     with db.session() as s:
         items = [cms.article_dict(a) for a in s.scalars(select(Article).order_by(Article.updated_at.desc()))]
     return _admin_page(request, "admin_articles.html", items=items)
 
 
-@app.get("/admin/articles/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/articles/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_new(request: Request):
     return _admin_page(request, "admin_article_form.html", item=None)
 
 
-@app.get("/admin/articles/{article_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/articles/{article_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_edit(article_id: int, request: Request):
     with db.session() as s:
         a = s.get(Article, article_id)
@@ -774,7 +782,7 @@ def admin_article_edit(article_id: int, request: Request):
         return _admin_page(request, "admin_article_form.html", item=cms.article_dict(a, with_body=True))
 
 
-@app.get("/admin/preview/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/preview/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_preview(article_id: int, request: Request):
     with db.session() as s:
         a = s.get(Article, article_id)
@@ -790,6 +798,10 @@ def _save_article(payload: ArticleIn, article_id: int | None):
             errors["description"] = "Write a description of at least 30 characters before publishing. It is what Google and link previews show."
         if len(payload.body.strip()) < 100:
             errors["body"] = "Write at least 100 characters of content before publishing."
+        if cms.has_placeholder(payload.description):
+            errors["description"] = PLACEHOLDER_MSG
+        if cms.has_placeholder(payload.body):
+            errors["body"] = PLACEHOLDER_MSG
     if errors:
         return fail(422, "Please fix the highlighted fields.", errors)
     with db.session() as s:
@@ -810,20 +822,20 @@ def _save_article(payload: ArticleIn, article_id: int | None):
         if payload.status == "published" and a.published_at is None:
             a.published_at = utcnow()
         s.commit()
-        return _saved(a.id, created, "/admin/articles", a.slug)
+        return _saved(a.id, created, ADMIN + "/articles", a.slug)
 
 
-@app.post("/admin/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/articles", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_create(payload: ArticleIn):
     return _save_article(payload, None)
 
 
-@app.post("/admin/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/articles/{article_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_update(article_id: int, payload: ArticleIn):
     return _save_article(payload, article_id)
 
 
-@app.post("/admin/articles/{article_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/articles/{article_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_article_delete(article_id: int):
     with db.session() as s:
         a = s.get(Article, article_id)
@@ -834,19 +846,19 @@ def admin_article_delete(article_id: int):
     return {"ok": True}
 
 
-@app.get("/admin/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_projects(request: Request):
     with db.session() as s:
         items = [cms.project_dict(p) for p in s.scalars(select(Project).order_by(Project.updated_at.desc()))]
     return _admin_page(request, "admin_projects.html", items=items)
 
 
-@app.get("/admin/projects/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/projects/new", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_new(request: Request):
     return _admin_page(request, "admin_project_form.html", item=None, icons=cms.ICONS)
 
 
-@app.get("/admin/projects/{project_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/projects/{project_id}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_edit(project_id: int, request: Request):
     with db.session() as s:
         p = s.get(Project, project_id)
@@ -855,7 +867,7 @@ def admin_project_edit(project_id: int, request: Request):
         return _admin_page(request, "admin_project_form.html", item=cms.project_dict(p, with_body=True), icons=cms.ICONS)
 
 
-@app.get("/admin/preview/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/preview/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_preview(project_id: int, request: Request):
     with db.session() as s:
         p = s.get(Project, project_id)
@@ -873,6 +885,10 @@ def _save_project(payload: ProjectIn, project_id: int | None):
             errors["summary"] = "Write a short summary (at least 20 characters) before publishing."
         if len(payload.body.strip()) < 50:
             errors["body"] = "Write at least 50 characters about the project before publishing."
+        if cms.has_placeholder(payload.summary):
+            errors["summary"] = PLACEHOLDER_MSG
+        if cms.has_placeholder(payload.body):
+            errors["body"] = PLACEHOLDER_MSG
     if errors:
         return fail(422, "Please fix the highlighted fields.", errors)
     with db.session() as s:
@@ -897,20 +913,20 @@ def _save_project(payload: ProjectIn, project_id: int | None):
         if payload.status == "published" and p.published_at is None:
             p.published_at = utcnow()
         s.commit()
-        return _saved(p.id, created, "/admin/projects", p.slug)
+        return _saved(p.id, created, ADMIN + "/projects", p.slug)
 
 
-@app.post("/admin/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/projects", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_create(payload: ProjectIn):
     return _save_project(payload, None)
 
 
-@app.post("/admin/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/projects/{project_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_update(project_id: int, payload: ProjectIn):
     return _save_project(payload, project_id)
 
 
-@app.post("/admin/projects/{project_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/projects/{project_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_project_delete(project_id: int):
     with db.session() as s:
         p = s.get(Project, project_id)
@@ -921,12 +937,12 @@ def admin_project_delete(project_id: int):
     return {"ok": True}
 
 
-@app.get("/admin/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.get(ADMIN + "/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_faqs(request: Request):
     return _admin_page(request, "admin_faqs.html", items=cms.faq_list(published_only=False))
 
 
-@app.post("/admin/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/faqs", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_faq_create(payload: FaqIn):
     with db.session() as s:
         last = s.scalar(select(func.max(Faq.position))) or 0
@@ -936,7 +952,7 @@ def admin_faq_create(payload: FaqIn):
     return {"ok": True, "message": "Added."}
 
 
-@app.post("/admin/faqs/{faq_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/faqs/{faq_id}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_faq_update(faq_id: int, payload: FaqIn):
     with db.session() as s:
         f = s.get(Faq, faq_id)
@@ -949,7 +965,7 @@ def admin_faq_update(faq_id: int, payload: FaqIn):
     return {"ok": True, "message": "Saved."}
 
 
-@app.post("/admin/faqs/{faq_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/faqs/{faq_id}/delete", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_faq_delete(faq_id: int):
     with db.session() as s:
         f = s.get(Faq, faq_id)
@@ -960,7 +976,7 @@ def admin_faq_delete(faq_id: int):
     return {"ok": True}
 
 
-@app.post("/admin/faqs/{faq_id}/move/{direction}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+@app.post(ADMIN + "/faqs/{faq_id}/move/{direction}", include_in_schema=False, dependencies=[Depends(admin_guard)])
 def admin_faq_move(faq_id: int, direction: str):
     if direction not in ("up", "down"):
         raise HTTPException(status_code=404)
@@ -978,6 +994,78 @@ def admin_faq_move(faq_id: int, direction: str):
     return {"ok": True}
 
 
+# ---------- ADMIN: edit the text of the content pages (services, case study, About) ----------
+class PageIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(default="", max_length=300)
+    h1: str = Field(min_length=3, max_length=200)
+    lead: str = Field(default="", max_length=400)
+    body: str = Field(default="", max_length=50000)
+    faq: str = Field(default="", max_length=20000)
+    status: Literal["draft", "published"] = "draft"
+
+
+def _page_path(key: str) -> str:
+    path = cms.PAGE_KEYS.get(key)
+    if path is None:
+        raise HTTPException(status_code=404)
+    return path
+
+
+@app.get(ADMIN + "/pages", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_pages(request: Request):
+    items = []
+    for key, path in cms.PAGE_KEYS.items():
+        page = cms.get_page(path)
+        items.append({"key": key, "path": path, "h1": page["h1"], "status": page["status"]})
+    return _admin_page(request, "admin_pages.html", items=items)
+
+
+@app.get(ADMIN + "/pages/{key}/edit", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_page_edit(key: str, request: Request):
+    path = _page_path(key)
+    return _admin_page(request, "admin_page_form.html", key=key, path=path, fields=cms.page_fields(path))
+
+
+@app.get(ADMIN + "/preview/pages/{key}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_page_preview(key: str, request: Request):
+    return render_content_page(request, _page_path(key), preview=True)
+
+
+@app.post(ADMIN + "/pages/{key}", include_in_schema=False, dependencies=[Depends(admin_guard)])
+def admin_page_save(key: str, payload: PageIn):
+    path = _page_path(key)
+    errors = {}
+    pairs, faq_error = cms.parse_faq(payload.faq)
+    if faq_error:
+        errors["faq"] = faq_error
+    if payload.status == "published":
+        if len(payload.description.strip()) < 30:
+            errors["description"] = "Write a description of at least 30 characters before publishing. It is what Google shows."
+        if path != "/services" and len(payload.body.strip()) < 100:
+            errors["body"] = "Write at least 100 characters of content before publishing."
+        for name in ("title", "description", "h1", "lead", "body", "faq"):
+            if cms.has_placeholder(getattr(payload, name)):
+                errors[name] = PLACEHOLDER_MSG
+    if errors:
+        return fail(422, "Please fix the highlighted fields.", errors)
+    with db.session() as s:
+        row = s.get(SitePage, path)
+        if row is None:
+            row = SitePage(path=path)
+            s.add(row)
+        row.title = " ".join(payload.title.split())
+        row.description = " ".join(payload.description.split())
+        row.h1 = " ".join(payload.h1.split())
+        row.lead = " ".join(payload.lead.split())
+        row.body = clean_text(payload.body)
+        row.faq = clean_text(payload.faq)
+        row.status = payload.status
+        row.updated_at = utcnow()
+        s.commit()
+    return {"ok": True, "message": "Saved."}
+
+
 # ---------- OLD .php ADDRESSES ----------
 @app.get("/{name}.php", include_in_schema=False)
 def old_php_address(name: str):
@@ -990,12 +1078,13 @@ def old_php_address(name: str):
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
     return PlainTextResponse(
-        f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: {SITE_URL}/sitemap.xml\n")
+        f"User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {SITE_URL}/sitemap.xml\n")
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     paths = ([p for p in PAGES if is_indexable(p)]
+             + [p for p in CONTENT_PAGES if not cms.get_page(p)["draft"]]
              + [f"/articles/{a['slug']}" for a in cms.published_articles()]
              + [f"/projects/{p['slug']}" for p in cms.published_projects()])
     urls = "".join(f"  <url><loc>{escape(SITE_URL + p)}</loc></url>\n" for p in paths)
@@ -1035,7 +1124,7 @@ def health():
 # ---------- 404 PAGE (with a real 404 status) ----------
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
-    if exc.status_code == 404 and not request.url.path.startswith(("/api", "/admin")):
+    if exc.status_code == 404 and not (request.url.path.startswith("/api") or is_admin_path(request.url.path)):
         return templates.TemplateResponse(
             request, "404.html",
             {"title": "Page not found — Techyamacraw", "description": "This page does not exist.",
