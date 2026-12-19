@@ -19,6 +19,7 @@ jobs:
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+      AZURE_WEBAPP_URL: ${{ vars.AZURE_WEBAPP_URL }}
       MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
 
     steps:
@@ -42,6 +43,7 @@ jobs:
         run: |
           test -n "$AZURE_RESOURCE_GROUP" || { echo "::error::Set AZURE_RESOURCE_GROUP in the staging environment."; exit 1; }
           test -n "$AZURE_WEBAPP_NAME" || { echo "::error::Set AZURE_WEBAPP_NAME in the staging environment."; exit 1; }
+          test -n "$AZURE_WEBAPP_URL" || { echo "::error::Set AZURE_WEBAPP_URL to the exact Azure default domain."; exit 1; }
           test -n "$MIGRATION_DATABASE_URL" || { echo "::error::Set MIGRATION_DATABASE_URL in the staging environment."; exit 1; }
 
       - name: Apply database migrations
@@ -73,7 +75,7 @@ jobs:
 
       - name: Verify deployed app and database
         env:
-          HEALTH_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/api/health
+          HEALTH_URL: ${{ vars.AZURE_WEBAPP_URL }}/api/health
         run: |
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error "$HEALTH_URL"; then

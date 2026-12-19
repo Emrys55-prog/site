@@ -45,16 +45,19 @@ records, or make the payment gateway integration live.
 
 ### One-time setup
 
-1. Create a separate Azure **Linux** Web App for staging using Python 3.14. Keep
-   the existing PHP site and its Azure app untouched. Staging can use a free
-   plan while payments are disabled; use a paid plan before handling real
-   payments because the free plan has no production SLA.
-2. Create a Neon staging project/database. Add the **pooled** connection URL to
-   the Azure app setting `DATABASE_URL` (include `sslmode=require`). Use the
-   **direct, non-pooled** URL for the GitHub secret in step 4. Keep staging and
-   production databases separate.
+1. Create a Neon staging project/database first and choose its region carefully;
+   Neon regions cannot be changed after project creation. Create a separate
+   Azure **Linux** Web App for staging using Python 3.14, in the closest suitable
+   Azure region to Neon and your users. Keep the existing PHP site and its Azure
+   app untouched. Staging can use a free plan while payments are disabled; use
+   a paid plan before handling real payments because the free plan has no
+   production SLA.
+2. Add Neon's **pooled** connection URL to the Azure app setting `DATABASE_URL`
+   (include `sslmode=require`). Use the **direct, non-pooled** URL for the GitHub
+   secret in step 4. Keep staging and production databases separate.
 3. In Azure app settings, configure:
-   - `SITE_URL` to the staging `azurewebsites.net` URL.
+   - `SITE_URL` to the exact staging default domain Azure shows under the app
+     name, including `https://`.
    - `SITE_NOINDEX=1` so the staging site sends `X-Robots-Tag: noindex, nofollow`.
    - `PAYMENTS_ENABLED=0` so public staging cannot initiate real payments.
    - A strong `ADMIN_PASSWORD` and an `ADMIN_USER`.
@@ -62,7 +65,11 @@ records, or make the payment gateway integration live.
    - SMTP settings only if staging needs to send email.
    Do not add live payment credentials to staging.
 4. In GitHub, create a `staging` environment with these **variables**:
-   `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`.
+   `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`, and `AZURE_WEBAPP_URL`. Set
+   `AZURE_WEBAPP_URL` to the exact default domain Azure displays, including
+   `https://` but with no path or trailing slash. Azure may generate a hostname
+   that differs from the app name; the workflow uses this URL for its health
+   check.
    Add these **secrets**: `MIGRATION_DATABASE_URL`,
    `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
    Configure Azure federated credentials for this repository's `staging`
