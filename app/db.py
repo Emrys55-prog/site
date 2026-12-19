@@ -1,8 +1,4 @@
-"""Database connection. SQLite by default; set DATABASE_URL to use MySQL later.
-
-On Azure App Service (Linux) only the /home folder survives restarts, so set
-DATABASE_URL=sqlite:////home/data/site.db there.
-"""
+"""Database connection. SQLite locally; set DATABASE_URL to use PostgreSQL in deployment."""
 import os
 from pathlib import Path
 
@@ -19,10 +15,19 @@ def default_url() -> str:
     return os.getenv("DATABASE_URL") or f"sqlite:///{Path(__file__).parent.parent / 'data' / 'site.db'}"
 
 
+def normalize_database_url(url: str) -> str:
+    """Use psycopg 3 for PostgreSQL URLs, including Neon-provided URLs."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 def configure(url: str | None = None) -> Engine:
     """Configure the database connection; run Alembic migrations separately."""
     global _engine, _SessionLocal
-    url = url or default_url()
+    url = normalize_database_url(url or default_url())
     kwargs = {}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
@@ -32,7 +37,7 @@ def configure(url: str | None = None) -> Engine:
             Path(url.replace("sqlite:///", "", 1)).parent.mkdir(parents=True, exist_ok=True)
     if _engine is not None:
         _engine.dispose()
-    _engine = create_engine(url, **kwargs)
+    _engine = create_engine(url, pool_pre_ping=True, **kwargs)
 
     if url.startswith("sqlite"):
         @event.listens_for(_engine, "connect")

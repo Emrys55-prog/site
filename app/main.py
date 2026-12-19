@@ -17,7 +17,8 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import cms, db, markup
@@ -255,6 +256,8 @@ async def security_headers(request: Request, call_next):
     request.state.csp_nonce = secrets.token_urlsafe(16)
     response = await call_next(request)
     apply_security_headers(request, response)
+    if os.getenv("SITE_NOINDEX") == "1":
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
 
@@ -470,6 +473,9 @@ def _set_payment(public_id: str, **fields) -> None:
 
 @app.post("/api/pay", include_in_schema=False)
 def pay(payload: PayIn, request: Request):
+    if os.getenv("PAYMENTS_ENABLED") != "1":
+        return fail(503, "Payments are temporarily unavailable.")
+
     phone = normalize_phone(payload.phone)
     errors = {}
     if phone is None:
@@ -1118,6 +1124,12 @@ for _name in ROOT_FILES:
 
 @app.get("/api/health")
 def health():
+    try:
+        with db.session() as session:
+            session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        logger.exception("Database health check failed")
+        return JSONResponse({"status": "unavailable"}, status_code=503)
     return {"status": "ok"}
 
 

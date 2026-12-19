@@ -2,5 +2,6 @@ fastapi[standard]
 jinja2
 sqlalchemy
 alembic
+psycopg[binary]>=3.2,<4
 pytest
 httpx

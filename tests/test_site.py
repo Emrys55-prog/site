@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import db
 from app.main import app
@@ -25,8 +26,10 @@ def _clean_state(monkeypatch):
     Base.metadata.create_all(db.configure("sqlite://"))
     for var in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "CONTACT_TO", "ALERT_EMAIL",
                 "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "PAYMENTS_API_URL", "PAYMENTS_STATUS_URL",
-                "PAYMENTS_API_KEY", "PAYMENTS_FAKE", "WEBHOOK_SECRET", "ADMIN_PASSWORD", "ADMIN_USER"):
+                "PAYMENTS_API_KEY", "PAYMENTS_FAKE", "WEBHOOK_SECRET", "ADMIN_PASSWORD", "ADMIN_USER",
+                "SITE_NOINDEX", "PAYMENTS_ENABLED"):
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("PAYMENTS_ENABLED", "1")
 
 
 # ---------- helpers ----------
@@ -107,6 +110,29 @@ ALL_PAGES = ["/", "/crawpay", "/projects", "/reviews", "/privacy", "/services", 
 # ---------- pages ----------
 def test_health():
     assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_health_reports_database_failure(monkeypatch):
+    class BrokenSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _statement):
+            raise SQLAlchemyError("database unavailable")
+
+    monkeypatch.setattr(db, "session", lambda: BrokenSession())
+    response = client.get("/api/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+
+
+def test_staging_can_disable_search_indexing(monkeypatch):
+    monkeypatch.setenv("SITE_NOINDEX", "1")
+    response = client.get("/")
+    assert response.headers["x-robots-tag"] == "noindex, nofollow"
 
 
 @pytest.mark.parametrize("path", ALL_PAGES)
@@ -346,6 +372,22 @@ def test_pay_not_configured_returns_503_and_records_a_failed_attempt():
     assert r.status_code == 503 and r.json()["ok"] is False
     with db.session() as s:
         assert s.scalar(select(Payment)).status == "failed"
+
+
+def test_payments_are_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("PAYMENTS_ENABLED")
+    response = client.post("/api/pay", json=GOOD_PAY)
+    assert response.status_code == 503
+    with db.session() as s:
+        assert s.scalar(select(Payment)) is None
+
+
+def test_payments_can_be_disabled_without_creating_an_attempt(monkeypatch):
+    monkeypatch.setenv("PAYMENTS_ENABLED", "0")
+    response = client.post("/api/pay", json=GOOD_PAY)
+    assert response.status_code == 503
+    with db.session() as s:
+        assert s.scalar(select(Payment)) is None
 
 
 def test_pay_success_records_a_pending_payment_with_a_masked_phone(monkeypatch):

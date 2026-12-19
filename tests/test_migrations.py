@@ -1,17 +1,20 @@
 import sqlite3
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 
+from app.db import normalize_database_url
 from app.models import Base
 from app.main import app
 
 
 def _migration_config(url: str, monkeypatch) -> Config:
     monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
     return Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
 
 
@@ -19,6 +22,39 @@ def _upgrade(url: str, monkeypatch) -> Config:
     config = _migration_config(url, monkeypatch)
     command.upgrade(config, "head")
     return config
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("postgres://user:pass@host/db?sslmode=require",
+         "postgresql+psycopg://user:pass@host/db?sslmode=require"),
+        ("postgresql://user:pass@host/db?sslmode=require",
+         "postgresql+psycopg://user:pass@host/db?sslmode=require"),
+        ("postgresql+psycopg://user:pass@host/db", "postgresql+psycopg://user:pass@host/db"),
+        ("sqlite:///./data/site.db", "sqlite:///./data/site.db"),
+    ],
+)
+def test_database_url_normalization(url, expected):
+    assert normalize_database_url(url) == expected
+
+
+def test_migrations_use_direct_url_when_configured_separately(tmp_path, monkeypatch):
+    runtime_url = f"sqlite:///{(tmp_path / 'runtime.db').as_posix()}"
+    migration_url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"
+    config = _migration_config(runtime_url, monkeypatch)
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", migration_url)
+
+    command.upgrade(config, "head")
+
+    migration_engine = create_engine(migration_url)
+    runtime_engine = create_engine(runtime_url)
+    try:
+        assert "alembic_version" in inspect(migration_engine).get_table_names()
+        assert "alembic_version" not in inspect(runtime_engine).get_table_names()
+    finally:
+        migration_engine.dispose()
+        runtime_engine.dispose()
 
 
 def test_fresh_database_is_created_by_migration(tmp_path, monkeypatch):

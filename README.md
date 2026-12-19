@@ -1,7 +1,7 @@
 # site.md — techyamacraw.co.ke (personal / company site)
 
 Working document for the site rebuild. Update it as decisions change.
-Last updated: 21 Nov 2026.
+Last updated: 19 Dec 2026.
 
 ---
 
@@ -22,8 +22,9 @@ python -m pip install -r requirements.txt
 alembic upgrade head
 ```
 
-Set `DATABASE_URL` to the intended persistent database before running the command
-(on Azure App Service for Linux, use the persistent `/home` storage path). The
+Set `DATABASE_URL` to the intended database before running the command. For Neon,
+the runtime uses its pooled PostgreSQL URL; Azure deployments use a separate
+`MIGRATION_DATABASE_URL` direct URL for Alembic. The
 initial migration creates a new database or adopts the app's legacy schema,
 adding missing tables and the `reason` and `source` payment columns while
 preserving existing rows. It stops if other expected columns are missing instead
@@ -32,6 +33,72 @@ the first production migration. Future schema changes must be made in a new
 migration; application startup no longer creates or alters tables. The initial
 adoption migration is intentionally not reversible because downgrading it could
 delete existing data.
+
+## Azure + Neon staging deployment
+
+The repository includes a **manual, staging-only** GitHub Actions workflow at
+`.github/workflows/deploy-azure-staging.yml`. It runs the tests, applies Alembic
+migrations to the staging Neon database using a direct connection, deploys to an
+Azure Linux App Service, then checks `/api/health` (including a database query).
+It does not deploy on every push, change Cloudflare routing, copy old database
+records, or make the payment gateway integration live.
+
+### One-time setup
+
+1. Create a separate Azure **Linux** Web App for staging using Python 3.14. Keep
+   the existing PHP site and its Azure app untouched. Staging can use a free
+   plan while payments are disabled; use a paid plan before handling real
+   payments because the free plan has no production SLA.
+2. Create a Neon staging project/database. Add the **pooled** connection URL to
+   the Azure app setting `DATABASE_URL` (include `sslmode=require`). Use the
+   **direct, non-pooled** URL for the GitHub secret in step 4. Keep staging and
+   production databases separate.
+3. In Azure app settings, configure:
+   - `SITE_URL` to the staging `azurewebsites.net` URL.
+   - `SITE_NOINDEX=1` so the staging site sends `X-Robots-Tag: noindex, nofollow`.
+   - `PAYMENTS_ENABLED=0` so public staging cannot initiate real payments.
+   - A strong `ADMIN_PASSWORD` and an `ADMIN_USER`.
+   - `SCM_DO_BUILD_DURING_DEPLOYMENT=true` (the workflow also sets this).
+   - SMTP settings only if staging needs to send email.
+   Do not add live payment credentials to staging.
+4. In GitHub, create a `staging` environment with these **variables**:
+   `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`.
+   Add these **secrets**: `MIGRATION_DATABASE_URL`,
+   `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
+   Configure Azure federated credentials for this repository's `staging`
+   environment and grant the identity `Website Contributor` access to the
+   staging Web App. Do not use a publish profile or put credentials in the
+   repository.
+5. From GitHub Actions, manually run **Deploy Azure staging** from the `master`
+   branch. Check that the workflow's tests, migration, deployment, and health
+   check all pass before testing the site at its Azure staging URL.
+
+`DATABASE_URL` accepts the standard PostgreSQL URL formats and selects psycopg 3.
+The deployed app checks database connectivity at `/api/health`. Keep the Neon
+runtime URL pooled and the migration URL direct; do not expose either URL to
+browser code.
+
+### Before any production cutover
+
+- Alembic creates/adopts schema; it does **not** copy existing PHP, SQLite, or
+  M-Pesa transaction data. Back up the current data and plan any required import
+  separately. Never point this site at the M-Pesa app's core database.
+- The payment adapter in `app/payments_client.py` still needs the actual
+  gateway request/status formats implemented and verified. Do not switch live
+  payments to this replacement until that work and callback testing are done.
+  Set `PAYMENTS_ENABLED=1` in production only after that verification; payment
+  initiation is disabled unless this setting is explicitly `1`.
+- Production app settings must include the production `DATABASE_URL`, canonical
+  `SITE_URL`, `SITE_NOINDEX=0`, admin credentials, and (only after the adapter
+  is verified) `PAYMENTS_ENABLED=1`, `PAYMENTS_API_URL`, `PAYMENTS_STATUS_URL`,
+  `PAYMENTS_API_KEY`, and the matching `WEBHOOK_SECRET`. Keep all credentials
+  in Azure app settings or a secret store, never in the repository.
+- Use paid hosting and a database plan with backups for real transactions.
+  Configure production secrets separately, protect the production GitHub
+  environment with approval, and only then deliberately update Cloudflare.
+- In Cloudflare, bypass caching for all `/api/*` and admin paths. The Worker
+  must forward payment/webhook POST bodies, query strings, status codes, and
+  relevant headers unchanged. Cache static assets only.
 
 ---
 
@@ -49,7 +116,7 @@ Why: the site is mostly content (one page, a CrawPay page, a projects hub). Serv
 | Templates | Jinja2 | One `base.html` with the head, nav, footer, SEO tags; pages extend it |
 | Validation | Pydantic | Contact form, review form, webhook payloads |
 | Database access | SQLAlchemy 2 + Alembic | Migrations from day one |
-| Database | Its own database (see section 4) | Never shared with the M-Pesa app |
+| Database | Neon PostgreSQL when deployed; SQLite locally | Never shared with the M-Pesa app |
 | Static files | Served with long cache headers, fingerprinted names | Cloudflare caches them at the edge |
 | Config | `.env` + a settings module | No secrets in code or in git |
 | Tests | pytest + FastAPI TestClient | Pages return 200, redirects, form validation, webhook verification |
@@ -99,10 +166,9 @@ site/
 
 ### Hosting and routing (current setup)
 
-- Code on GitHub, deployed to Azure (free student tier).
-- Cloudflare Worker routes `techyamacraw.co.ke` to the default Azure address (custom domains are not allowed on the free tier).
-- Things to confirm for Python: current free-plan Python support, cold-start times, and whether the app's disk is persistent (matters for SQLite).
-- The Worker must forward **every path**, the query string, the status codes (404s must stay 404s), and cache static files.
+- The FastAPI replacement is staged separately on Azure App Service for Linux and uses its own Neon PostgreSQL database.
+- Cloudflare Worker continues to route `techyamacraw.co.ke`; keep the current PHP site available until the replacement and payment flow are verified.
+- The Worker must forward **every path**, the query string, status codes, and payment/webhook request bodies. Bypass caching for `/api/*` and admin paths; cache static assets only.
 - Switch-over: run the FastAPI site on a separate address, test, then change the Worker route. Keep the PHP site deployed until the new one is stable, so rolling back is a route change.
 
 ---
@@ -164,7 +230,7 @@ site/
 ## 4. Open questions
 
 - Where does the live site's database sit today (laptop through the Cloudflare Tunnel, or elsewhere)?
-- Site database: SQLite (simple, needs persistent storage) or MySQL (matches the rest of the stack, needs hosting). Check current Azure free offers before deciding.
+- Site database: Neon PostgreSQL for the deployed FastAPI app; decide whether historic site-only records need a controlled import before cutover.
 - Canonical host: `techyamacraw.co.ke` with or without `www`? Pick one and redirect the other.
 - Which pages exist at launch: home, CrawPay, projects hub, plus service pages?
 
