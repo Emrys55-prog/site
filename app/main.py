@@ -57,7 +57,7 @@ ENABLE_DOCS = os.getenv("ENABLE_DOCS") == "1"
 
 @asynccontextmanager
 async def lifespan(_app):
-    db.configure()  # creates the database file and tables on first start
+    db.configure()
     cms.seed_defaults()  # starter FAQs and draft articles, once
     yield
 

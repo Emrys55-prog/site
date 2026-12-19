@@ -27,7 +27,7 @@ class Payment(Base):
     phone_masked: Mapped[str] = mapped_column(String(20))
     amount: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str | None] = mapped_column(String(80), nullable=True)           # invoice number or what the payment is for
-    source: Mapped[str] = mapped_column(String(10), default="site")                 # "site" = paid on the website, "manual" = a review you added by hand
+    source: Mapped[str] = mapped_column(String(10), default="site", server_default="site")  # "site" = paid on the website, "manual" = a review you added by hand
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending | completed | failed
     gateway_ref: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     receipt: Mapped[str | None] = mapped_column(String(40), nullable=True)

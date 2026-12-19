@@ -13,6 +13,26 @@ Scope for the first rebuild: **the site only**. The MPESA APP (CrawPay core) is 
 
 Time budget: about **2 weeks**, including learning FastAPI basics.
 
+## Database migrations
+
+Run migrations from the repository root before starting the app:
+
+```powershell
+python -m pip install -r requirements.txt
+alembic upgrade head
+```
+
+Set `DATABASE_URL` to the intended persistent database before running the command
+(on Azure App Service for Linux, use the persistent `/home` storage path). The
+initial migration creates a new database or adopts the app's legacy schema,
+adding missing tables and the `reason` and `source` payment columns while
+preserving existing rows. It stops if other expected columns are missing instead
+of claiming that an incomplete schema was migrated. Back up the database before
+the first production migration. Future schema changes must be made in a new
+migration; application startup no longer creates or alters tables. The initial
+adoption migration is intentionally not reversible because downgrading it could
+delete existing data.
+
 ---
 
 ## 2. Recommended architecture

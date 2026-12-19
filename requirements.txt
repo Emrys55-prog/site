@@ -1,5 +1,6 @@
 fastapi[standard]
 jinja2
 sqlalchemy
+alembic
 pytest
 httpx

@@ -6,38 +6,21 @@ DATABASE_URL=sqlite:////home/data/site.db there.
 import os
 from pathlib import Path
 
-from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.models import Base
-
 _engine = None
 _SessionLocal = None
-
-# Columns added after the first release. An existing database gets them automatically.
-# (Before you go live, switch to proper Alembic migrations for bigger changes.)
-UPGRADES = [
-    ("payments", "reason", "VARCHAR(80)"),
-    ("payments", "source", "VARCHAR(10) DEFAULT 'site'"),
-]
-
-
-def _upgrade(engine) -> None:
-    inspector = inspect(engine)
-    tables = inspector.get_table_names()
-    with engine.begin() as conn:
-        for table, column, ddl in UPGRADES:
-            if table in tables and column not in {c["name"] for c in inspector.get_columns(table)}:
-                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def default_url() -> str:
     return os.getenv("DATABASE_URL") or f"sqlite:///{Path(__file__).parent.parent / 'data' / 'site.db'}"
 
 
-def configure(url: str | None = None) -> None:
-    """(Re)create the engine and make sure the tables exist."""
+def configure(url: str | None = None) -> Engine:
+    """Configure the database connection; run Alembic migrations separately."""
     global _engine, _SessionLocal
     url = url or default_url()
     kwargs = {}
@@ -47,6 +30,8 @@ def configure(url: str | None = None) -> None:
             kwargs["poolclass"] = StaticPool  # one shared in-memory database (used by tests)
         else:
             Path(url.replace("sqlite:///", "", 1)).parent.mkdir(parents=True, exist_ok=True)
+    if _engine is not None:
+        _engine.dispose()
     _engine = create_engine(url, **kwargs)
 
     if url.startswith("sqlite"):
@@ -58,8 +43,7 @@ def configure(url: str | None = None) -> None:
             cur.close()
 
     _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
-    Base.metadata.create_all(_engine)
-    _upgrade(_engine)
+    return _engine
 
 
 def session():

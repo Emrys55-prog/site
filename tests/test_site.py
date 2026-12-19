@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app import db
 from app.main import app
-from app.models import ContactMessage, Payment, Review, utcnow
+from app.models import Base, ContactMessage, Payment, Review, utcnow
 from app.payments_client import normalize_phone
 from app.ratelimit import limiter
 
@@ -22,9 +22,10 @@ SECRET = "test-webhook-secret"
 def _clean_state(monkeypatch):
     """Every test: fresh in-memory database, empty rate limiter, no real email/payment/admin settings."""
     limiter.clear()
-    db.configure("sqlite://")
-    for var in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "CONTACT_TO", "PAYMENTS_API_URL", "PAYMENTS_STATUS_URL",
-                "PAYMENTS_API_KEY", "WEBHOOK_SECRET", "ADMIN_PASSWORD", "ADMIN_USER"):
+    Base.metadata.create_all(db.configure("sqlite://"))
+    for var in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "CONTACT_TO", "ALERT_EMAIL",
+                "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "PAYMENTS_API_URL", "PAYMENTS_STATUS_URL",
+                "PAYMENTS_API_KEY", "PAYMENTS_FAKE", "WEBHOOK_SECRET", "ADMIN_PASSWORD", "ADMIN_USER"):
         monkeypatch.delenv(var, raising=False)
 
 
@@ -715,24 +716,6 @@ def test_admin_can_unpublish_a_review(monkeypatch):
     assert "Visible now" in client.get("/").text
     assert client.post("/MOM/reviews/1/reject", headers=ADMIN_OK()).json()["status"] == "rejected"
     assert "Visible now" not in client.get("/").text
-
-
-# ---------- upgrading an older database ----------
-def test_an_old_database_gets_the_new_columns(tmp_path):
-    import sqlite3
-    path = tmp_path / "old.db"
-    con = sqlite3.connect(path)
-    con.execute("CREATE TABLE payments (id INTEGER PRIMARY KEY, public_id VARCHAR(32) UNIQUE, phone_masked VARCHAR(20), "
-                "amount INTEGER, status VARCHAR(12), gateway_ref VARCHAR(100), receipt VARCHAR(40), created_at DATETIME, completed_at DATETIME)")
-    con.execute("INSERT INTO payments (public_id, phone_masked, amount, status, created_at) VALUES ('x', '2547****000', 100, 'completed', '2026-01-01')")
-    con.commit()
-    con.close()
-    db.configure(f"sqlite:///{path}")
-    with db.session() as s:
-        old = s.scalar(select(Payment))
-        assert old.source == "site" and old.reason is None
-        s.add(Payment(public_id="y", phone_masked="2547****111", amount=5, reason="after upgrade"))
-        s.commit()
 
 
 def test_review_popup_is_switched_off_on_the_admin_page(monkeypatch):

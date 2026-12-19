@@ -13,7 +13,7 @@ CTA = "Start a project"
 # Links that appear in the side rail and the footer. Links with an empty "url" are hidden.
 SOCIAL_LINKS = [
      {"name": "GitHub", "icon": "github", "url": "https://github.com/Emrys55-prog"},
-    {"name": "LinkedIn", "icon": "linkedin", "url": "https://www.linkedin.com/authwall?trk=gf&trkInfo=AQE8c33Oh6b-jwAAAaCVyZggmsUM6MBF8rQAINpVdIZWYeN75TW_KzpAgdd5R-jifKtBlkV71cj9MBTiBmZl9jjvs2x_I6I9CQnbvoae3CGicGmYDObS6GE_bakf-uRvf7VcU1Y%3D&original_referer=https%3A%2F%2Fl.instagram.com%2F&sessionRedirect=https%3A%2F%2Fwww.linkedin.com%2Fin%2Fyamacraw-ardent-a966b6414%3Futm_source%3Dshare_via%26utm_content%3Dprofile%26utm_medium%3Dmember_android%26fbclid%3DPAcGRvZgJleHRuA2FlbQIxMQBzcnRjBmFwcF9pZA81NjcwNjczNDMzNTI0MjcAAafQmqmxNftv9kuNPpLyb5MZFpYtoqiHmpRGUUXxNSXPJEstymRKY68sa57Zpw_aem_Wn6vFVgYNTNhFEaEIvZYow&utm_source=share_via&utm_medium=member_android&utm_content=profile&fbclid=PAdGRzdgUSMaVwZG9mAmV4dG4DYWVtAjExAHNydGMGYXBwX2lkDzU2NzA2NzM0MzM1MjQyNwABp9CaqbE1-2_2S40-kvJvkxkWli2iqIealEZRRfE1Jc8kSy3KZEpjryxrntmn_aem_Wn6vFVgYNTNhFEaEIvZYow"},    # TODO: paste your LinkedIn profile URL
+    {"name": "LinkedIn", "icon": "linkedin", "url": ""},  # Add a direct profile URL when ready.
     {"name": "Instagram", "icon": "instagram", "url": "https://www.instagram.com/yama_c_raw?stkn=MXY2Yjh5NWNpbDg4cw=="},  # TODO: paste your Instagram URL
     {"name": "WhatsApp", "icon": "whatsapp", "url": "{whatsapp}"},  # filled in by main.py
     {"name": "YouTube", "icon": "youtube", "url": "https://youtube.com/@yamacrawardent?si=oHPX_m3FtCOyaEWP"},      # TODO: paste your YouTube channel URL
