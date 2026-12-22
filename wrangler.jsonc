@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "techyamacraw-staging",
+  "name": "site",
   "main": "cloudflare_worker.py",
   "compatibility_date": "2026-12-23",
   "compatibility_flags": ["python_workers"],
