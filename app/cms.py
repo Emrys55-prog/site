@@ -187,3 +187,4 @@ def get_page(path: str) -> dict:
             "status": data["status"], "draft": data["status"] != "published",
             "body": data["body"], "body_html": markup.render(data["body"]),
             "faq": [(q, markup.render(a)) for q, a in pairs]}
+
