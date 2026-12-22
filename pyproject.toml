@@ -1,0 +1,25 @@
+[project]
+name = "techyamacraw-worker"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "email-validator",
+    "fastapi",
+    "httpx",
+    "jinja2",
+    "psycopg>=3.2,<4",
+    "python-dotenv",
+    "python-multipart",
+    "sqlalchemy",
+]
+
+[dependency-groups]
+dev = [
+    "alembic",
+    "pytest",
+    "workers-py",
+    "workers-runtime-sdk",
+]
+
+[tool.uv]
+package = false

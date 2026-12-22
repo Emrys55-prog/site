@@ -18,13 +18,14 @@ Time budget: about **2 weeks**, including learning FastAPI basics.
 Run migrations from the repository root before starting the app:
 
 ```powershell
-python -m pip install -r requirements.txt
-alembic upgrade head
+uv sync
+uv run alembic upgrade head
 ```
 
-Set `DATABASE_URL` to the intended database before running the command. For Neon,
-the runtime uses its pooled PostgreSQL URL; Azure deployments use a separate
-`MIGRATION_DATABASE_URL` direct URL for Alembic. The
+Set `MIGRATION_DATABASE_URL` to the intended database's direct (non-pooled)
+connection URL before running the command. Cloudflare Workers use Hyperdrive for
+runtime database connections; migrations must be run separately before deploying
+schema changes. The
 initial migration creates a new database or adopts the app's legacy schema,
 adding missing tables and the `reason` and `source` payment columns while
 preserving existing rows. It stops if other expected columns are missing instead
@@ -34,56 +35,31 @@ migration; application startup no longer creates or alters tables. The initial
 adoption migration is intentionally not reversible because downgrading it could
 delete existing data.
 
-## Azure + Neon staging deployment
+## Cloudflare Python Workers staging
 
-The repository includes a **manual, staging-only** GitHub Actions workflow at
-`.github/workflows/deploy-azure-staging.yml`. It runs the tests, applies Alembic
-migrations to the staging Neon database using a direct connection, deploys to an
-Azure Linux App Service, then checks `/api/health` (including a database query).
-It does not deploy on every push, change Cloudflare routing, copy old database
-records, or make the payment gateway integration live.
+The app has a Cloudflare Python Worker entry point in
+`cloudflare_worker.py`. It uses FastAPI's ASGI adapter, Cloudflare static
+assets, and a Hyperdrive binding to the existing Neon PostgreSQL database.
+`wrangler.jsonc` keeps indexing disabled and payments off by default. The
+generated app templates and static asset directory are built by
+`scripts/build_cloudflare_assets.py`.
 
-### One-time setup
+Before deploying:
 
-1. Create a Neon staging project/database first and choose its region carefully;
-   Neon regions cannot be changed after project creation. Create a separate
-   Azure **Linux** Web App for staging using Python 3.14, in the closest suitable
-   Azure region to Neon and your users. Keep the existing PHP site and its Azure
-   app untouched. Staging can use a free plan while payments are disabled; use
-   a paid plan before handling real payments because the free plan has no
-   production SLA.
-2. Add Neon's **pooled** connection URL to the Azure app setting `DATABASE_URL`
-   (include `sslmode=require`). Use the **direct, non-pooled** URL for the GitHub
-   secret in step 4. Keep staging and production databases separate.
-3. In Azure app settings, configure:
-   - `SITE_URL` to the exact staging default domain Azure shows under the app
-     name, including `https://`.
-   - `SITE_NOINDEX=1` so the staging site sends `X-Robots-Tag: noindex, nofollow`.
-   - `PAYMENTS_ENABLED=0` so public staging cannot initiate real payments.
-   - A strong `ADMIN_PASSWORD` and an `ADMIN_USER`.
-   - `SCM_DO_BUILD_DURING_DEPLOYMENT=true` (the workflow also sets this).
-   - SMTP settings only if staging needs to send email.
-   Do not add live payment credentials to staging.
-4. In GitHub, create a `staging` environment with these **variables**:
-   `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`, and `AZURE_WEBAPP_URL`. Set
-   `AZURE_WEBAPP_URL` to the exact default domain Azure displays, including
-   `https://` but with no path or trailing slash. Azure may generate a hostname
-   that differs from the app name; the workflow uses this URL for its health
-   check.
-   Add these **secrets**: `MIGRATION_DATABASE_URL`,
-   `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
-   Configure Azure federated credentials for this repository's `staging`
-   environment and grant the identity `Website Contributor` access to the
-   staging Web App. Do not use a publish profile or put credentials in the
-   repository.
-5. From GitHub Actions, manually run **Deploy Azure staging** from the `master`
-   branch. Check that the workflow's tests, migration, deployment, and health
-   check all pass before testing the site at its Azure staging URL.
-
-`DATABASE_URL` accepts the standard PostgreSQL URL formats and selects psycopg 3.
-The deployed app checks database connectivity at `/api/health`. Keep the Neon
-runtime URL pooled and the migration URL direct; do not expose either URL to
-browser code.
+1. In the Cloudflare dashboard, open **Workers & Pages → Hyperdrive** and choose
+   **Create configuration**. Use a name such as `techyamacraw-staging` and the
+   direct (non-pooled) Neon PostgreSQL connection details. Hyperdrive stores
+   these credentials; do not put the database URL in this repository.
+2. Copy the new Hyperdrive configuration ID into `wrangler.jsonc` as the
+   `HYPERDRIVE` binding ID.
+3. In Workers Builds, select this repository and use
+   `sh scripts/cloudflare_build.sh` as the build command and
+   `sh scripts/cloudflare_deploy.sh` as the deploy command.
+4. Configure `SITE_URL`, a strong `ADMIN_PASSWORD`, and any required alert or
+   email settings as Worker variables/secrets. Keep `SITE_NOINDEX=1` and
+   `PAYMENTS_ENABLED=0` on staging.
+5. Confirm the Worker serves `/`, `/static/...`, and `/api/health` before
+   changing any live domain DNS. This leaves the existing PHP site unchanged.
 
 ### Before any production cutover
 
@@ -99,10 +75,10 @@ browser code.
   `SITE_URL`, `SITE_NOINDEX=0`, admin credentials, and (only after the adapter
   is verified) `PAYMENTS_ENABLED=1`, `PAYMENTS_API_URL`, `PAYMENTS_STATUS_URL`,
   `PAYMENTS_API_KEY`, and the matching `WEBHOOK_SECRET`. Keep all credentials
-  in Azure app settings or a secret store, never in the repository.
+  in Worker secrets or a secret manager, never in the repository.
 - Use paid hosting and a database plan with backups for real transactions.
-  Configure production secrets separately, protect the production GitHub
-  environment with approval, and only then deliberately update Cloudflare.
+  Configure production secrets separately and only then deliberately update
+  Cloudflare.
 - In Cloudflare, bypass caching for all `/api/*` and admin paths. The Worker
   must forward payment/webhook POST bodies, query strings, status codes, and
   relevant headers unchanged. Cache static assets only.
@@ -157,7 +133,8 @@ site/
   migrations/            Alembic
   tests/
   .env.example
-  requirements.txt
+  pyproject.toml
+  wrangler.jsonc
   README.md
 ```
 
@@ -169,12 +146,12 @@ site/
 4. **Webhook endpoint hardening.** Verify the sender (signature or shared secret), process each event once (idempotency), and respond fast.
 5. **Moderation from day one.** Reviews are hidden until approved. No test entries go live.
 6. **Keep URLs stable.** Same paths as the current site, so Google's index is not disturbed. Anything that must move gets a 301.
-7. **Staging is not indexed.** Any test address (for example the `azurewebsites.net` host) sends `X-Robots-Tag: noindex` and a canonical tag pointing to the real domain.
+7. **Staging is not indexed.** Test addresses send `X-Robots-Tag: noindex` and a canonical tag pointing to the real domain.
 
 ### Hosting and routing (current setup)
 
-- The FastAPI replacement is staged separately on Azure App Service for Linux and uses its own Neon PostgreSQL database.
-- Cloudflare Worker continues to route `techyamacraw.co.ke`; keep the current PHP site available until the replacement and payment flow are verified.
+- The FastAPI replacement runs as a Cloudflare Python Worker and uses its own Neon PostgreSQL database.
+- Keep the current PHP site available until the replacement and payment flow are verified.
 - The Worker must forward **every path**, the query string, status codes, and payment/webhook request bodies. Bypass caching for `/api/*` and admin paths; cache static assets only.
 - Switch-over: run the FastAPI site on a separate address, test, then change the Worker route. Keep the PHP site deployed until the new one is stable, so rolling back is a route change.
 
@@ -211,7 +188,6 @@ site/
 
 - Measured: `paynexa.png` 1,504 kB (1.9 min), `stride.jpeg` 550 kB, `callback.jpeg` 273 kB, `me.jpeg` 182 kB (12.8 s), `daraja.jpeg` 110 kB. Page about 2.7 MB; "Finish" about 1.9 min, which points to slow delivery as well as heavy files.
 - Fixes: WebP (Daraja card 109 kB → 28 kB), SVG for the CrawPay card, `width`/`height` on every image, `loading="lazy"` below the fold (not on the top image), delete unused files.
-- Still to test: the same image on the `azurewebsites.net` address vs the real domain. If the domain is slower, the Worker is the cause; cache static files at Cloudflare.
 
 ### Pages
 
@@ -267,7 +243,6 @@ Google's own advice is that helpful, people-first content matters more than any 
 - `robots.txt`: do not block pages, CSS, JS, or the favicon files. Link the sitemap.
 - Real 404 status for missing pages (not a 200 "not found" page); 301 for permanent moves.
 - Make sure the Cloudflare Worker passes status codes and headers through unchanged.
-- Stop Google indexing the `azurewebsites.net` host: `X-Robots-Tag: noindex` on that host and canonical tags pointing to the real domain.
 - Check "Page indexing" and "Sitemaps" in Search Console after launch.
 
 ### 6.2 On-page basics (every page)

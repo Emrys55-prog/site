@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "techyamacraw-staging",
+  "main": "cloudflare_worker.py",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["python_workers"],
+  "vars": {
+    "CLOUDFLARE_WORKERS": "1",
+    "SITE_NOINDEX": "1",
+    "PAYMENTS_ENABLED": "0"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "132449b7298f4e0880b2044d3cbf9eb9"
+    }
+  ],
+  "assets": {
+    "directory": "./cloudflare_public"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

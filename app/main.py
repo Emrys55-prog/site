@@ -5,6 +5,8 @@ import re
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
+from functools import wraps
+from inspect import iscoroutinefunction
 from pathlib import Path
 from typing import Literal
 from xml.sax.saxutils import escape
@@ -16,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import DictLoader
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -58,6 +61,9 @@ ENABLE_DOCS = os.getenv("ENABLE_DOCS") == "1"
 
 @asynccontextmanager
 async def lifespan(_app):
+    if os.getenv("CLOUDFLARE_WORKERS") == "1":
+        yield
+        return
     db.configure()
     cms.seed_defaults()  # starter FAQs and draft articles, once
     yield
@@ -70,6 +76,43 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
+
+
+def _worker_endpoint(endpoint):
+    if os.getenv("CLOUDFLARE_WORKERS") != "1" or iscoroutinefunction(endpoint):
+        return endpoint
+
+    @wraps(endpoint)
+    async def call_directly(*args, **kwargs):
+        return endpoint(*args, **kwargs)
+
+    return call_directly
+
+
+def _wrap_route_decorator(method):
+    register_route = getattr(app, method)
+
+    def route(*args, **kwargs):
+        register_endpoint = register_route(*args, **kwargs)
+
+        def register(endpoint):
+            return register_endpoint(_worker_endpoint(endpoint))
+
+        return register
+
+    return route
+
+
+app.get = _wrap_route_decorator("get")
+app.post = _wrap_route_decorator("post")
+_add_api_route = app.add_api_route
+
+
+def _add_worker_api_route(path, endpoint, *args, **kwargs):
+    return _add_api_route(path, _worker_endpoint(endpoint), *args, **kwargs)
+
+
+app.add_api_route = _add_worker_api_route
 
 # ---------- SETTINGS ----------
 WHATSAPP_URL = "https://wa.me/254725951925?text=Hi%20Emmanuel%2C%20I%27d%20like%20to%20discuss%20a%20project"
@@ -88,6 +131,8 @@ for _s in SOCIAL_LINKS:
 
 def asset(path: str) -> str:
     """URL for a static file with a version that changes whenever the file changes."""
+    if os.getenv("CLOUDFLARE_WORKERS") == "1":
+        return f"/static/{path}?v=1"
     file = STATIC_DIR / path
     version = int(file.stat().st_mtime) if file.exists() else 0
     return f"/static/{path}?v={version}"
@@ -107,10 +152,22 @@ def base_context(request: Request) -> dict:
 
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates", context_processors=[base_context])
+if os.getenv("CLOUDFLARE_WORKERS") == "1":
+    from app.cloudflare_templates import TEMPLATE_SOURCES
+
+    templates.env.loader = DictLoader(TEMPLATE_SOURCES)
 templates.env.globals["asset"] = asset
 templates.env.globals["WHATSAPP_URL"] = WHATSAPP_URL
 templates.env.filters["month_year"] = lambda d: datetime.strptime(d, "%Y-%m-%d").strftime("%b %Y")
 templates.env.filters["long_date"] = lambda d: datetime.strptime(d, "%Y-%m-%d").strftime("%d %B %Y").lstrip("0")
+
+
+async def _alert_task(*args, **kwargs):
+    if os.getenv("CLOUDFLARE_WORKERS") == "1":
+        alert(*args, **kwargs)
+    else:
+        await run_in_threadpool(alert, *args, **kwargs)
+
 
 # ---------- PAGE DATA ----------
 PAGES = {
@@ -458,7 +515,7 @@ def contact(payload: ContactIn, request: Request, background: BackgroundTasks):
     except Exception:
         logger.exception("Contact email failed")
     snippet = clean_text(payload.message)[:300]
-    background.add_task(alert, f"New message from {name} <{payload.email}>:\n{snippet}", False)
+    background.add_task(_alert_task, f"New message from {name} <{payload.email}>:\n{snippet}", False)
     return {"ok": True, "message": "Thanks! Your message has been received. I will reply within a day."}
 
 
@@ -572,10 +629,13 @@ async def mpesa_webhook(request: Request, background: BackgroundTasks):
         reference = str(data["reference"])
     except (ValueError, KeyError, TypeError):
         return fail(400, "Invalid payload.")
-    result, notice = await run_in_threadpool(
-        apply_payment_result, reference, str(data.get("status", "")), data.get("amount"), data.get("receipt"))
+    args = (reference, str(data.get("status", "")), data.get("amount"), data.get("receipt"))
+    if os.getenv("CLOUDFLARE_WORKERS") == "1":
+        result, notice = apply_payment_result(*args)
+    else:
+        result, notice = await run_in_threadpool(apply_payment_result, *args)
     if notice:
-        background.add_task(alert, notice)
+        background.add_task(_alert_task, notice)
     if result == "unknown":
         return fail(404, "Unknown reference.")
     if result == "amount_mismatch":
@@ -601,7 +661,7 @@ def pay_status(public_id: str, request: Request, background: BackgroundTasks):
                 p.status = found
                 if found == "completed":
                     p.completed_at = utcnow()
-                    background.add_task(alert, payment_notice(p))
+                    background.add_task(_alert_task, payment_notice(p))
                 s.commit()
         has_review = s.scalar(select(Review.id).where(Review.payment_id == p.id)) is not None
         return {"ok": True, "status": p.status, "can_review": p.status == "completed" and not has_review}
@@ -628,12 +688,12 @@ def create_review(payload: ReviewIn, request: Request, background: BackgroundTas
         if text:
             note += f': "{text[:300]}"'
         note += f" (KES {p.amount:,}" + (f", {p.reason}" if p.reason else "") + ")"
-    background.add_task(alert, note)
+    background.add_task(_alert_task, note)
     return {"ok": True, "message": "Thank you! Your review will appear on the site once I have approved it."}
 
 
 # ---------- ADMIN (HTTP Basic login; hidden unless ADMIN_PASSWORD is set) ----------
-def admin_guard(request: Request) -> None:
+async def admin_guard(request: Request) -> None:
     """Runs before anything else on /admin: the login, and for changes the custom header
     that a form on another website cannot send."""
     require_admin(request)
@@ -1147,4 +1207,5 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
 
 # ---------- STATIC FILES ----------
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+if os.getenv("CLOUDFLARE_WORKERS") != "1":
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
