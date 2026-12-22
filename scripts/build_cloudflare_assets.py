@@ -1,12 +1,14 @@
 from pathlib import Path
-from shutil import copy2, copytree, rmtree
+from shutil import copy2, copytree, ignore_patterns, rmtree
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE_DIR = ROOT / "app" / "templates"
-STATIC_DIR = ROOT / "app" / "static"
+APP_DIR = ROOT / "app"
+TEMPLATE_DIR = APP_DIR / "templates"
+STATIC_DIR = APP_DIR / "static"
 PUBLIC_DIR = ROOT / "cloudflare_public"
-TEMPLATE_MODULE = ROOT / "app" / "cloudflare_templates.py"
+TEMPLATE_MODULE = APP_DIR / "cloudflare_templates.py"
+WORKER_SOURCE_DIR = ROOT / "cloudflare_src"
 
 
 def main() -> None:
@@ -18,6 +20,16 @@ def main() -> None:
     TEMPLATE_MODULE.write_text(
         "TEMPLATE_SOURCES = {\n" + entries + "\n}\n",
         encoding="utf-8",
+    )
+
+    if WORKER_SOURCE_DIR.exists():
+        rmtree(WORKER_SOURCE_DIR)
+    WORKER_SOURCE_DIR.mkdir()
+    copy2(ROOT / "cloudflare_worker.py", WORKER_SOURCE_DIR / "cloudflare_worker.py")
+    copytree(
+        APP_DIR,
+        WORKER_SOURCE_DIR / "app",
+        ignore=ignore_patterns("__pycache__", "*.pyc"),
     )
 
     if PUBLIC_DIR.exists():

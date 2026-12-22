@@ -1,7 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "site",
-  "main": "cloudflare_worker.py",
+  "main": "cloudflare_src/cloudflare_worker.py",
+  "base_dir": "./cloudflare_src",
+  "find_additional_modules": true,
   "compatibility_date": "2026-12-23",
   "compatibility_flags": ["python_workers"],
   "vars": {

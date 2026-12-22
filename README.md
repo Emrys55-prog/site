@@ -37,12 +37,15 @@ delete existing data.
 
 ## Cloudflare Python Workers staging
 
-The app has a Cloudflare Python Worker entry point in
-`cloudflare_worker.py`. It uses FastAPI's ASGI adapter, Cloudflare static
-assets, and a Hyperdrive binding to the existing Neon PostgreSQL database.
+The app's Cloudflare Python Worker entry point is `cloudflare_worker.py`. The
+build script stages it and the `app/` package under `cloudflare_src/`, isolating
+Wrangler's Python module scan from the build virtual environments. It uses
+FastAPI's ASGI adapter, Cloudflare static assets, and a Hyperdrive binding to
+the existing Neon PostgreSQL database.
 `wrangler.jsonc` keeps indexing disabled and payments off by default. The
-generated app templates and static asset directory are built by
-`scripts/build_cloudflare_assets.py`.
+generated app templates, source staging directory, and static asset directory
+are built by `scripts/build_cloudflare_assets.py`. Pywrangler vendors runtime
+dependencies separately.
 
 Before deploying:
 

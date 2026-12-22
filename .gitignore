@@ -7,6 +7,7 @@ __pycache__/
 python_modules/
 pylock.toml
 cloudflare_public/
+cloudflare_src/
 app/cloudflare_templates.py
 
 # Secrets (never commit)
