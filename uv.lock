@@ -824,6 +824,7 @@ wheels = [
 name = "techyamacraw-worker"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = ["worker"]
 dependencies = [
     { name = "email-validator" },
     { name = "fastapi" },
@@ -839,6 +840,8 @@ dependencies = [
 dev = [
     { name = "alembic" },
     { name = "pytest" },
+]
+worker = [
     { name = "workers-py" },
     { name = "workers-runtime-sdk" },
 ]
@@ -859,6 +862,8 @@ requires-dist = [
 dev = [
     { name = "alembic" },
     { name = "pytest" },
+]
+worker = [
     { name = "workers-py" },
     { name = "workers-runtime-sdk" },
 ]

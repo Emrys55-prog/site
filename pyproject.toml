@@ -17,9 +17,12 @@ dependencies = [
 dev = [
     "alembic",
     "pytest",
+]
+worker = [
     "workers-py",
     "workers-runtime-sdk",
 ]
 
 [tool.uv]
 package = false
+default-groups = ["worker"]

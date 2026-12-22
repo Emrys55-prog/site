@@ -18,7 +18,7 @@ Time budget: about **2 weeks**, including learning FastAPI basics.
 Run migrations from the repository root before starting the app:
 
 ```powershell
-uv sync
+uv sync --all-groups
 uv run alembic upgrade head
 ```
 
