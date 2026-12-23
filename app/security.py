@@ -106,3 +106,4 @@ def require_admin(request: Request) -> None:
     if not (ok_user and ok_pass):
         limiter.allow(key, 10, 900)  # record the failure
         raise HTTPException(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Admin"'})
+
