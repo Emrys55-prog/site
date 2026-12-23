@@ -39,13 +39,12 @@ def _initialize(env, request):
 
     hyperdrive = env.HYPERDRIVE
     database_url = URL.create(
-        "postgresql+psycopg",
+        "postgresql+pg8000",
         username=str(hyperdrive.user),
         password=str(hyperdrive.password),
         host=str(hyperdrive.host),
         port=int(hyperdrive.port),
         database=str(hyperdrive.database),
-        query={"sslmode": "disable"},
     )
     os.environ["CLOUDFLARE_WORKERS"] = "1"
     os.environ["DATABASE_URL"] = database_url.render_as_string(hide_password=False)

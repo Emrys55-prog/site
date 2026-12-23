@@ -7,6 +7,7 @@ dependencies = [
     "fastapi",
     "httpx",
     "jinja2",
+    "pg8000>=1.31.8",
     "psycopg>=3.2,<4",
     "python-dotenv",
     "python-multipart",

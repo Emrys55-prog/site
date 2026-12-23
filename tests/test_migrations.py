@@ -39,6 +39,14 @@ def test_database_url_normalization(url, expected):
     assert normalize_database_url(url) == expected
 
 
+def test_pg8000_driver_is_available_to_sqlalchemy():
+    engine = create_engine("postgresql+pg8000://user:pass@localhost/db")
+    try:
+        assert engine.dialect.driver == "pg8000"
+    finally:
+        engine.dispose()
+
+
 def test_migrations_use_direct_url_when_configured_separately(tmp_path, monkeypatch):
     runtime_url = f"sqlite:///{(tmp_path / 'runtime.db').as_posix()}"
     migration_url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"

@@ -42,6 +42,8 @@ build script stages it and the `app/` package under `cloudflare_src/`, isolating
 Wrangler's Python module scan from the build virtual environments. It uses
 FastAPI's ASGI adapter, Cloudflare static assets, and a Hyperdrive binding to
 the existing Neon PostgreSQL database.
+The Worker uses SQLAlchemy's `pg8000` driver through Hyperdrive; regular
+PostgreSQL URLs continue to use psycopg.
 `wrangler.jsonc` keeps indexing disabled and payments off by default. The
 generated app templates, source staging directory, and static asset directory
 are built by `scripts/build_cloudflare_assets.py`. Pywrangler vendors runtime
