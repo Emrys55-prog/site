@@ -74,7 +74,12 @@ app = FastAPI(
 
 # ---------- SETTINGS ----------
 WHATSAPP_URL = "https://wa.me/254725951925?text=Hi%20Emmanuel%2C%20I%27d%20like%20to%20discuss%20a%20project"
-CV_FILE = STATIC_DIR / "files" / "Emmanuel-Juma-Odero-CV.pdf"
+CV_FILE = STATIC_DIR / "files" / "emmanuel-cv.pdf"
+CV_VARIANTS = {
+    "general": STATIC_DIR / "files" / "emmanuel-cv-general.pdf",
+    "technical": STATIC_DIR / "files" / "emmanuel-cv-technical.pdf",
+    "minimal": STATIC_DIR / "files" / "emmanuel-cv-minimal.pdf",
+}
 PAY_MIN = 1
 PAY_MAX = 150_000
 HOME_REVIEW_COUNT = 5
@@ -381,6 +386,28 @@ def download_cv():
     if not CV_FILE.is_file():
         raise HTTPException(status_code=404)
     return FileResponse(CV_FILE, media_type="application/pdf", filename=CV_FILE.name)
+
+
+def cv_variant_response(variant: str, disposition: str) -> FileResponse:
+    cv_file = CV_VARIANTS.get(variant)
+    if cv_file is None or not cv_file.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(
+        cv_file,
+        media_type="application/pdf",
+        filename=cv_file.name,
+        content_disposition_type=disposition,
+    )
+
+
+@app.get("/cv/{variant}/view", include_in_schema=False)
+def view_cv_variant(variant: str):
+    return cv_variant_response(variant, "inline")
+
+
+@app.get("/cv/{variant}", include_in_schema=False)
+def download_cv_variant(variant: str):
+    return cv_variant_response(variant, "attachment")
 
 
 # ---------- API: forms ----------

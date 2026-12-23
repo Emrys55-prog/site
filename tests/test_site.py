@@ -294,7 +294,10 @@ def test_no_inline_event_handlers_that_the_csp_would_block(path):
 # ---------- hero, cv, assets, workflow, forms ----------
 def test_hero_has_download_cv_and_no_stk_demo_wording():
     text = client.get("/").text
-    assert "Download CV" in text and 'href="/cv"' in text
+    assert "Download CV" in text and 'id="cv-picker-toggle"' in text
+    for variant in ["general", "technical", "minimal"]:
+        assert f'href="/cv/{variant}/view"' in text
+        assert f'href="/cv/{variant}"' in text
     for gone in ["Try the payment demo", "Try an M-Pesa prompt", "Try M-Pesa Express"]:
         assert gone not in text
 
@@ -302,11 +305,23 @@ def test_hero_has_download_cv_and_no_stk_demo_wording():
 def test_cv_404_when_missing_and_download_when_present(monkeypatch, tmp_path):
     monkeypatch.setattr("app.main.CV_FILE", tmp_path / "missing.pdf")
     assert client.get("/cv").status_code == 404
-    cv = tmp_path / "Emmanuel-Juma-Odero-CV.pdf"
+    cv = tmp_path / "emmanuel-cv.pdf"
     cv.write_bytes(b"%PDF-1.4 test")
     monkeypatch.setattr("app.main.CV_FILE", cv)
     r = client.get("/cv")
-    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and "attachment" in r.headers["content-disposition"]
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert 'filename="emmanuel-cv.pdf"' in r.headers["content-disposition"]
+
+
+def test_cv_variants_support_inline_view_and_download():
+    for variant in ["general", "technical", "minimal"]:
+        viewed = client.get(f"/cv/{variant}/view")
+        downloaded = client.get(f"/cv/{variant}")
+        assert viewed.status_code == downloaded.status_code == 200
+        assert viewed.headers["content-type"] == downloaded.headers["content-type"] == "application/pdf"
+        assert viewed.headers["content-disposition"].startswith("inline;")
+        assert downloaded.headers["content-disposition"].startswith("attachment;")
+    assert client.get("/cv/unknown").status_code == 404
 
 
 def test_static_urls_are_versioned_and_theme_toggle_present():

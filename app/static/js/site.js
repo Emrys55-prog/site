@@ -54,6 +54,49 @@
     $$("#main-nav a").forEach(function (a) { a.addEventListener("click", function () { setOpen(false); }); });
   }
 
+  // ---- CV variants: hover/focus on desktop, tap/click to toggle on touch devices ----
+  var cvPicker = $("#cv-picker");
+  if (cvPicker) {
+    var cvToggle = $("#cv-picker-toggle", cvPicker);
+    var cvMenu = $("#cv-picker-menu", cvPicker);
+    var cvPointerPressed = false;
+    var setCvOpen = function (open) {
+      cvPicker.classList.toggle("open", open);
+      cvMenu.hidden = !open;
+      cvToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    cvPicker.addEventListener("pointerdown", function () { cvPointerPressed = true; });
+    document.addEventListener("pointerup", function () {
+      window.setTimeout(function () { cvPointerPressed = false; }, 0);
+    });
+    document.addEventListener("pointercancel", function () { cvPointerPressed = false; });
+    cvPicker.addEventListener("pointerenter", function (event) {
+      if (event.pointerType === "mouse") setCvOpen(true);
+    });
+    cvPicker.addEventListener("pointerleave", function (event) {
+      if (event.pointerType === "mouse" && !cvPicker.contains(document.activeElement)) setCvOpen(false);
+    });
+    cvPicker.addEventListener("focusin", function () {
+      if (!cvPointerPressed) setCvOpen(true);
+    });
+    cvPicker.addEventListener("focusout", function (event) {
+      if (!cvPicker.contains(event.relatedTarget)) setCvOpen(false);
+    });
+    cvToggle.addEventListener("click", function (event) {
+      if (event.detail > 0 && window.matchMedia("(hover: hover)").matches) setCvOpen(true);
+      else setCvOpen(cvMenu.hidden);
+    });
+    document.addEventListener("click", function (event) {
+      if (!cvPicker.contains(event.target)) setCvOpen(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !cvMenu.hidden) {
+        setCvOpen(false);
+        cvToggle.focus();
+      }
+    });
+  }
+
   // ---- Translate menu: opens Google's translated copy of this page ----
   window.tcTranslateUrl = function (lang, hostname, pathname, search) {
     if (!/\./.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return null;   // localhost or an IP address

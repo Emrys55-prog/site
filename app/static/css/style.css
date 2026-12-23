@@ -147,6 +147,28 @@ html[data-theme="light"] .theme-toggle .moon { display: block; }
 .button:focus-visible, a:focus-visible, summary:focus-visible,
 input:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 .75rem; }
+.cv-picker { position: relative; z-index: 20; }
+.cv-picker-trigger { display: inline-flex; align-items: center; gap: .5rem; }
+.cv-picker-trigger .btn-icon { flex: 0 0 auto; }
+.cv-chevron { transition: transform .18s ease; }
+.cv-picker.open .cv-chevron { transform: rotate(180deg); }
+.cv-picker-menu {
+  position: absolute; z-index: 30; top: calc(100% + .65rem); left: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem;
+  width: min(42rem, calc(100vw - 2rem)); padding: .75rem;
+  color: var(--text); background: var(--panel-solid); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: var(--shadow-hover);
+}
+.cv-picker-menu[hidden] { display: none; }
+.cv-choice { min-width: 0; padding: .8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; }
+.cv-choice h3 { margin: 0 0 .4rem; color: var(--gold-2); font-size: .95rem; }
+.cv-choice p { min-height: 3.8em; margin: 0 0 .75rem; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.cv-choice-actions { display: flex; gap: .45rem; }
+.cv-choice-actions .button { flex: 1; padding: .45rem .35rem; text-align: center; font-size: .82rem; }
+@media (max-width: 640px) {
+  .cv-picker-menu { grid-template-columns: 1fr; width: min(24rem, calc(100vw - 2rem)); }
+  .cv-choice p { min-height: 0; }
+}
 
 /* ---- Labels and panels ---- */
 .label { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em;
