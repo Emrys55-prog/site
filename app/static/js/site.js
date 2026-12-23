@@ -116,12 +116,19 @@
   }
 
   function fetchStatus(id) {
-    return fetch("/api/pay/" + id + "/status").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return fetch("/api/pay/" + id + "/status").then(function (r) {
+      if (r.status === 404) return { missing: true };
+      return r.ok ? r.json() : null;
+    }).catch(function () { return null; });
   }
   function pollPayment(id, statusEl, tries) {
     tries = tries || 0;
     fetchStatus(id).then(function (d) {
-      if (!d) return;
+      if (!d) {
+        if (tries < 68) setTimeout(function () { pollPayment(id, statusEl, tries + 1); }, tries < 20 ? 3000 : 5000);
+        return;
+      }
+      if (d.missing) { clearPayment(); return; }
       if (d.status === "completed") {
         if (statusEl) { statusEl.textContent = "Payment received. Thank you!"; statusEl.className = "form-status good"; }
         if (d.can_review) openReview(id); else clearPayment();
@@ -171,6 +178,7 @@
       if (!pending) return;
       fetchStatus(pending.id).then(function (d) {
         if (!d) return;
+        if (d.missing) { clearPayment(); return; }
         if (d.status === "completed") {
           var payStatus = $("#pay-form .form-status");
           if (payStatus) { payStatus.textContent = "Payment received. Thank you!"; payStatus.className = "form-status good"; }
@@ -187,7 +195,8 @@
     var last = document.body.hasAttribute("data-no-review") ? null : storedPayment();   // never on the admin page
     if (last) {
       fetchStatus(last.id).then(function (d) {
-        if (!d) { clearPayment(); return; }
+        if (!d) { pollPayment(last.id, null, 30); return; }
+        if (d.missing) { clearPayment(); return; }
         if (d.status === "completed" && d.can_review) setTimeout(function () { openReview(last.id); }, 800);
         else if (d.status === "pending") pollPayment(last.id, null, 30);
         else clearPayment();

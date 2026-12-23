@@ -214,6 +214,16 @@ def test_social_links_show_only_the_ones_with_urls():
     assert "linkedin.com" not in text and 'aria-label="LinkedIn"' not in text
 
 
+def test_home_shows_payment_form_only_when_payments_are_enabled(monkeypatch):
+    monkeypatch.setenv("PAYMENTS_ENABLED", "0")
+    text = client.get("/").text
+    assert 'id="pay-form"' not in text
+    assert "Online payments are temporarily unavailable" in text
+    assert 'href="https://wa.me/254725951925' in text
+    assert "Arrange a payment" in text
+    assert "The amount you enter is a real payment" not in text
+
+
 def test_translate_menu_and_background_emblem_present():
     text = client.get("/").text
     assert 'id="lang-menu"' in text and 'data-lang="sw"' in text
@@ -255,6 +265,24 @@ def test_nonce_changes_on_every_request():
 
 def test_api_responses_are_not_cached():
     assert client.get("/api/health").headers["cache-control"] == "no-store"
+
+
+def test_versioned_static_assets_are_cached_immutably():
+    response = client.get("/static/css/style.css?v=123")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+def test_unversioned_static_assets_get_a_short_cache():
+    response = client.get("/static/images/me.webp")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=3600"
+
+
+@pytest.mark.parametrize("path", ALL_PAGES)
+def test_html_pages_are_not_cached_with_reusable_csp_nonces(path):
+    response = client.get(path)
+    assert response.headers["cache-control"] == "no-store"
 
 
 @pytest.mark.parametrize("path", ALL_PAGES)
@@ -354,7 +382,10 @@ def test_contact_honeypot_is_ignored_and_not_saved():
 
 
 def test_contact_rate_limit():
-    codes = [client.post("/api/contact", json=GOOD_CONTACT).status_code for _ in range(6)]
+    codes = [
+        client.post("/api/contact", json=GOOD_CONTACT, headers={"cf-connecting-ip": f"198.51.100.{i}"}).status_code
+        for i in range(6)
+    ]
     assert codes == [200, 200, 200, 200, 200, 429]
 
 
@@ -404,8 +435,16 @@ def test_pay_success_records_a_pending_payment_with_a_masked_phone(monkeypatch):
         assert p.phone_masked == "2547****678" and "712345" not in p.phone_masked
 
 
-def test_pay_same_phone_is_limited(monkeypatch):
+def test_pay_does_not_report_success_without_a_checkout_id(monkeypatch):
     monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {})
+    response = client.post("/api/pay", json=GOOD_PAY)
+    assert response.status_code == 502 and response.json()["ok"] is False
+    with db.session() as s:
+        assert s.scalar(select(Payment)).status == "failed"
+
+
+def test_pay_same_phone_is_limited(monkeypatch):
+    monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {"checkout_request_id": "ws_CO_test"})
     assert [client.post("/api/pay", json=GOOD_PAY).status_code for _ in range(4)] == [200, 200, 200, 429]
 
 
@@ -601,7 +640,7 @@ def test_pay_form_has_a_reason_field_and_the_notice_mentions_it():
 
 
 def test_pay_reason_is_saved_cleaned_and_limited(monkeypatch):
-    monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {})
+    monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {"checkout_request_id": "ws_CO_test"})
     r = client.post("/api/pay", json={**GOOD_PAY, "reason": "  INV-1042 \n deposit\x00 "})
     assert r.status_code == 200
     with db.session() as s:
@@ -610,7 +649,7 @@ def test_pay_reason_is_saved_cleaned_and_limited(monkeypatch):
 
 
 def test_pay_reason_is_optional(monkeypatch):
-    monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {})
+    monkeypatch.setattr("app.main.request_stk_push", lambda *a, **k: {"checkout_request_id": "ws_CO_test"})
     assert client.post("/api/pay", json=GOOD_PAY).status_code == 200
     with db.session() as s:
         assert s.scalar(select(Payment)).reason is None

@@ -6,7 +6,6 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.pool import NullPool
 
 from app import db
 from app.db import normalize_database_url
@@ -39,23 +38,6 @@ def _upgrade(url: str, monkeypatch) -> Config:
 )
 def test_database_url_normalization(url, expected):
     assert normalize_database_url(url) == expected
-
-
-def test_pg8000_driver_is_available_to_sqlalchemy():
-    engine = create_engine("postgresql+pg8000://user:pass@localhost/db")
-    try:
-        assert engine.dialect.driver == "pg8000"
-    finally:
-        engine.dispose()
-
-
-def test_pg8000_worker_engine_does_not_reuse_connections():
-    engine = db.configure("postgresql+pg8000://user:pass@localhost/db")
-    try:
-        assert isinstance(engine.pool, NullPool)
-    finally:
-        engine.dispose()
-        db.configure("sqlite://")
 
 
 def test_migrations_use_direct_url_when_configured_separately(tmp_path, monkeypatch):

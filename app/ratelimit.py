@@ -1,7 +1,7 @@
 """A tiny in-memory rate limiter (per process).
 
 Good enough for one small server. If you later run several instances, use
-Cloudflare rules or a shared store such as Redis instead.
+edge rate limits or a shared store such as Redis instead.
 """
 import time
 from collections import defaultdict, deque

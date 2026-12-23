@@ -1,5 +1,5 @@
 [project]
-name = "techyamacraw-worker"
+name = "techyamacraw-site"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
@@ -7,7 +7,6 @@ dependencies = [
     "fastapi",
     "httpx",
     "jinja2",
-    "pg8000>=1.31.8",
     "psycopg>=3.2,<4",
     "python-dotenv",
     "python-multipart",
@@ -19,11 +18,6 @@ dev = [
     "alembic",
     "pytest",
 ]
-worker = [
-    "workers-py",
-    "workers-runtime-sdk",
-]
-
 [tool.uv]
 package = false
-default-groups = ["worker"]
+default-groups = ["dev"]

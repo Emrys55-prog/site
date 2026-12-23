@@ -64,6 +64,13 @@ def apply_security_headers(request: Request, response) -> None:
         headers["Strict-Transport-Security"] = "max-age=31536000"
     if path.startswith("/api/") or is_admin_path(path):
         headers["Cache-Control"] = "no-store"
+    elif path.startswith("/static/") and response.status_code == 200:
+        if request.query_params.get("v"):
+            headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            headers["Cache-Control"] = "public, max-age=3600"
+    elif headers.get("Content-Type", "").startswith("text/html"):
+        headers["Cache-Control"] = "no-store"
     if is_admin_path(path):
         headers["X-Robots-Tag"] = "noindex, nofollow"
 
@@ -83,7 +90,7 @@ def require_admin(request: Request) -> None:
     if not password:
         raise HTTPException(status_code=404)
     user = os.getenv("ADMIN_USER", "admin")
-    ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "unknown")
+    ip = request.client.host if request.client else "unknown"
     key = f"admin-fail:{ip}"
     if limiter.count(key, 900) >= 10:  # too many wrong guesses: lock out for a while
         raise HTTPException(status_code=429, detail="Too many attempts")

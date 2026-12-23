@@ -5,7 +5,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import NullPool, StaticPool
+from sqlalchemy.pool import StaticPool
 
 _engine = None
 _SessionLocal = None
@@ -35,8 +35,6 @@ def configure(url: str | None = None) -> Engine:
             kwargs["poolclass"] = StaticPool  # one shared in-memory database (used by tests)
         else:
             Path(url.replace("sqlite:///", "", 1)).parent.mkdir(parents=True, exist_ok=True)
-    elif url.startswith("postgresql+pg8000://"):
-        kwargs["poolclass"] = NullPool
     if _engine is not None:
         _engine.dispose()
     _engine = create_engine(url, pool_pre_ping=True, **kwargs)

@@ -14,7 +14,8 @@
           if (btn.hasAttribute("data-reload")) { window.location.reload(); return; }
           var row = btn.closest("li");
           if (row) row.remove();
-        });
+        })
+        .catch(function () { btn.disabled = false; window.alert("Network problem. Please try again."); });
     });
   });
 
@@ -37,7 +38,8 @@
             status.textContent = first || r.data.message || "Could not publish.";
             status.className = "form-status bad";
           }
-        });
+        })
+        .catch(function () { status.textContent = "Network problem. Please try again."; status.className = "form-status bad"; });
     });
   }
 

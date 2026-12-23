@@ -23,10 +23,9 @@ uv run alembic upgrade head
 ```
 
 Set `MIGRATION_DATABASE_URL` to the intended database's direct (non-pooled)
-connection URL before running the command. Cloudflare Workers use Hyperdrive for
-runtime database connections; migrations must be run separately before deploying
-schema changes. The
-initial migration creates a new database or adopts the app's legacy schema,
+connection URL before running the command. Run migrations separately before
+deploying schema changes. The initial migration creates a new database or adopts
+the app's legacy schema,
 adding missing tables and the `reason` and `source` payment columns while
 preserving existing rows. It stops if other expected columns are missing instead
 of claiming that an incomplete schema was migrated. Back up the database before
@@ -35,36 +34,12 @@ migration; application startup no longer creates or alters tables. The initial
 adoption migration is intentionally not reversible because downgrading it could
 delete existing data.
 
-## Cloudflare Python Workers staging
+## Deployment notes
 
-The app's Cloudflare Python Worker entry point is `cloudflare_worker.py`. The
-build script stages it and the `app/` package under `cloudflare_src/`, isolating
-Wrangler's Python module scan from the build virtual environments. It uses
-FastAPI's ASGI adapter, Cloudflare static assets, and a Hyperdrive binding to
-the existing Neon PostgreSQL database.
-The Worker uses SQLAlchemy's `pg8000` driver through Hyperdrive; regular
-PostgreSQL URLs continue to use psycopg.
-`wrangler.jsonc` keeps indexing disabled and payments off by default. The
-generated app templates, source staging directory, and static asset directory
-are built by `scripts/build_cloudflare_assets.py`. Pywrangler vendors runtime
-dependencies separately.
-
-Before deploying:
-
-1. In the Cloudflare dashboard, open **Workers & Pages → Hyperdrive** and choose
-   **Create configuration**. Use a name such as `techyamacraw-staging` and the
-   direct (non-pooled) Neon PostgreSQL connection details. Hyperdrive stores
-   these credentials; do not put the database URL in this repository.
-2. Copy the new Hyperdrive configuration ID into `wrangler.jsonc` as the
-   `HYPERDRIVE` binding ID.
-3. In Workers Builds, select this repository and use
-   `sh scripts/cloudflare_build.sh` as the build command and
-   `sh scripts/cloudflare_deploy.sh` as the deploy command.
-4. Configure `SITE_URL`, a strong `ADMIN_PASSWORD`, and any required alert or
-   email settings as Worker variables/secrets. Keep `SITE_NOINDEX=1` and
-   `PAYMENTS_ENABLED=0` on staging.
-5. Confirm the Worker serves `/`, `/static/...`, and `/api/health` before
-   changing any live domain DNS. This leaves the existing PHP site unchanged.
+The site can be deployed to a Python-compatible host with its own PostgreSQL
+database. Set environment variables and secrets through the host's configuration
+system; do not put credentials in this repository. Keep staging unindexed and
+payments disabled until the payment flow has been verified.
 
 ### Before any production cutover
 
@@ -80,13 +55,11 @@ Before deploying:
   `SITE_URL`, `SITE_NOINDEX=0`, admin credentials, and (only after the adapter
   is verified) `PAYMENTS_ENABLED=1`, `PAYMENTS_API_URL`, `PAYMENTS_STATUS_URL`,
   `PAYMENTS_API_KEY`, and the matching `WEBHOOK_SECRET`. Keep all credentials
-  in Worker secrets or a secret manager, never in the repository.
+  in host-managed secrets or a secret manager, never in the repository.
 - Use paid hosting and a database plan with backups for real transactions.
-  Configure production secrets separately and only then deliberately update
-  Cloudflare.
-- In Cloudflare, bypass caching for all `/api/*` and admin paths. The Worker
-  must forward payment/webhook POST bodies, query strings, status codes, and
-  relevant headers unchanged. Cache static assets only.
+- If a CDN or reverse proxy is used, bypass caching for `/api/*` and admin
+  paths; cache static assets only. Preserve payment/webhook request bodies,
+  query strings, status codes, and relevant headers.
 
 ---
 
@@ -105,7 +78,7 @@ Why: the site is mostly content (one page, a CrawPay page, a projects hub). Serv
 | Validation | Pydantic | Contact form, review form, webhook payloads |
 | Database access | SQLAlchemy 2 + Alembic | Migrations from day one |
 | Database | Neon PostgreSQL when deployed; SQLite locally | Never shared with the M-Pesa app |
-| Static files | Served with long cache headers, fingerprinted names | Cloudflare caches them at the edge |
+| Static files | Served with long cache headers and fingerprinted names | Use the host or CDN cache |
 | Config | `.env` + a settings module | No secrets in code or in git |
 | Tests | pytest + FastAPI TestClient | Pages return 200, redirects, form validation, webhook verification |
 
@@ -139,7 +112,6 @@ site/
   tests/
   .env.example
   pyproject.toml
-  wrangler.jsonc
   README.md
 ```
 
@@ -153,12 +125,16 @@ site/
 6. **Keep URLs stable.** Same paths as the current site, so Google's index is not disturbed. Anything that must move gets a 301.
 7. **Staging is not indexed.** Test addresses send `X-Robots-Tag: noindex` and a canonical tag pointing to the real domain.
 
-### Hosting and routing (current setup)
+### Deployment and routing
 
-- The FastAPI replacement runs as a Cloudflare Python Worker and uses its own Neon PostgreSQL database.
+- The FastAPI replacement uses its own PostgreSQL database.
 - Keep the current PHP site available until the replacement and payment flow are verified.
-- The Worker must forward **every path**, the query string, status codes, and payment/webhook request bodies. Bypass caching for `/api/*` and admin paths; cache static assets only.
-- Switch-over: run the FastAPI site on a separate address, test, then change the Worker route. Keep the PHP site deployed until the new one is stable, so rolling back is a route change.
+- If a CDN or reverse proxy is used, forward **every path**, query strings,
+  status codes, and payment/webhook request bodies. Bypass caching for `/api/*`
+  and admin paths; cache static assets only.
+- Switch-over: run the FastAPI site on a separate address, test, then update
+  routing. Keep the PHP site deployed until the new one is stable so rollback is
+  straightforward.
 
 ---
 
@@ -217,7 +193,7 @@ site/
 
 ## 4. Open questions
 
-- Where does the live site's database sit today (laptop through the Cloudflare Tunnel, or elsewhere)?
+- Where is the live site's database hosted today?
 - Site database: Neon PostgreSQL for the deployed FastAPI app; decide whether historic site-only records need a controlled import before cutover.
 - Canonical host: `techyamacraw.co.ke` with or without `www`? Pick one and redirect the other.
 - Which pages exist at launch: home, CrawPay, projects hub, plus service pages?
@@ -231,7 +207,7 @@ site/
 | 1–4 | Learn FastAPI, Jinja2, Pydantic, SQLAlchemy basics in a small throwaway project |
 | 5–9 | Rebuild pages with the same URLs; sitemap, robots, favicon files, 404 page |
 | 10–12 | Site database, reviews with moderation, contact form, `payments_client.py` |
-| 13–14 | Tests, run beside the PHP site on a separate address (noindex), switch the Worker route |
+| 13–14 | Tests, run beside the PHP site on a separate address (noindex), switch routing |
 
 Do not push half-finished work. Test on localhost first, then deploy.
 
@@ -247,7 +223,7 @@ Google's own advice is that helpful, people-first content matters more than any 
 - `sitemap.xml` listing all public pages; submit it in Search Console; update it when pages are added.
 - `robots.txt`: do not block pages, CSS, JS, or the favicon files. Link the sitemap.
 - Real 404 status for missing pages (not a 200 "not found" page); 301 for permanent moves.
-- Make sure the Cloudflare Worker passes status codes and headers through unchanged.
+- Verify the server returns correct status codes and headers.
 - Check "Page indexing" and "Sitemaps" in Search Console after launch.
 
 ### 6.2 On-page basics (every page)
@@ -295,7 +271,7 @@ Google's own advice is that helpful, people-first content matters more than any 
 
 - Core Web Vitals targets (at the 75th percentile): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1.
 - Images: WebP/AVIF or SVG, correct dimensions, `width`/`height` set, lazy-load only below the fold, never lazy-load the main top image.
-- Cache static files at Cloudflare; compress text (gzip/brotli); avoid heavy fonts (use one family, `font-display: swap`).
+- Cache static files at the host or CDN; compress text (gzip/brotli); avoid heavy fonts (use one family, `font-display: swap`).
 - Mobile-first layout and large tap targets; test in 360–400 px emulation.
 - Measure with Lighthouse, PageSpeed Insights, and Search Console's Core Web Vitals report (real-user data appears once there is enough traffic).
 

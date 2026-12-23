@@ -4,11 +4,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv-*/
-python_modules/
-pylock.toml
-cloudflare_public/
-cloudflare_src/
-app/cloudflare_templates.py
 
 # Secrets (never commit)
 .env
