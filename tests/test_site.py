@@ -211,7 +211,8 @@ def test_social_links_show_only_the_ones_with_urls():
     text = client.get("/").text
     assert 'class="social-rail"' in text
     assert "github.com/Emrys55-prog" in text and "wa.me/254725951925" in text and "mailto:hello@techyamacraw.co.ke" in text
-    assert "linkedin.com" not in text and 'aria-label="LinkedIn"' not in text
+    assert 'href="https://www.linkedin.com/in/yamacraw-ardent-a966b6414"' in text
+    assert 'aria-label="LinkedIn"' in text
 
 
 def test_home_shows_payment_form_only_when_payments_are_enabled(monkeypatch):

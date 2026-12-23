@@ -13,7 +13,7 @@ CTA = "Start a project"
 # Links that appear in the side rail and the footer. Links with an empty "url" are hidden.
 SOCIAL_LINKS = [
    {"name": "GitHub", "icon": "github", "url": "https://github.com/Emrys55-prog"},
-    {"name": "LinkedIn", "icon": "linkedin", "url": ""},  # Add the profile URL when it is ready.
+    {"name": "LinkedIn", "icon": "linkedin", "url": "https://www.linkedin.com/in/yamacraw-ardent-a966b6414"},
     {"name": "Instagram", "icon": "instagram", "url": "https://www.instagram.com/yama_c_raw?stkn=MXY2Yjh5NWNpbDg4cw=="},  # TODO: paste your Instagram URL
     {"name": "WhatsApp", "icon": "whatsapp", "url": "{whatsapp}"},  # filled in by main.py
     {"name": "YouTube", "icon": "youtube", "url": "https://youtube.com/@yamacrawardent?si=oHPX_m3FtCOyaEWP"},      # TODO: paste your YouTube channel URL
